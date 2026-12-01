@@ -6,7 +6,7 @@ type Props = {
 /** How the booking picks its sensors: by name, or everything free inside a drawn area. */
 export function ScheduleTabs({ byArea, onChange }: Props) {
   const tab = (area: boolean, label: string) => (
-    <li role="presentation">
+    <li role="presentation" className={byArea === area ? 'active' : undefined}>
       <a href={area ? '?by=area' : '?'} role="tab" aria-selected={byArea === area}
         className={byArea === area ? 'xs-tab-active' : undefined}
         onClick={(e) => { e.preventDefault(); if (byArea !== area) onChange(area) }}>

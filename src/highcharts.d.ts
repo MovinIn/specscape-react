@@ -7,6 +7,7 @@ declare module 'highcharts' {
   }
   const Highcharts: {
     chart(renderTo: HTMLElement, options: Record<string, unknown>): Chart
+    setOptions(options: Record<string, unknown>): void
   }
   export default Highcharts
 }

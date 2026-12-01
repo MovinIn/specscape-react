@@ -137,7 +137,7 @@ function drawSpectrum(
 
   ctx.fillStyle = '#ffffff'
   ctx.fillRect(0, 0, width, height)
-  ctx.font = `${FONT_SIZE}px Verdana`
+  ctx.font = `${FONT_SIZE}px Inter, -apple-system, "Segoe UI", sans-serif`
   const ylim: [number, number] = [Math.ceil(ylimIn[0]), Math.ceil(ylimIn[1])]
 
   let maxTickSize = ctx.measureText(String(ylim[0]))
@@ -158,7 +158,7 @@ function drawSpectrum(
   ctx.clearRect(0, 0, width, height)
   bgCtx.clearRect(0, 0, width, height)
 
-  ctx.fillStyle = '#000000'
+  ctx.fillStyle = '#4b5d6e'
   ctx.save()
   ctx.translate(SPACER, height / 2)
   ctx.rotate(-Math.PI / 2)
@@ -167,7 +167,7 @@ function drawSpectrum(
   ctx.restore()
 
   // y ticks every 5 dB when the range exceeds 5 dB, otherwise every dB
-  ctx.strokeStyle = '#000000'
+  ctx.strokeStyle = '#4b5d6e'
   ctx.lineWidth = 1
   let i = -1
   for (let cl = ylim[1]; cl >= Math.max(0, ylim[0]); cl--) {
@@ -203,7 +203,7 @@ function drawSpectrum(
   ctx.lineTo(plotWidth + plotX0 - resolution[0] / 2 - 1, plotY0 + plotHeight + 2)
   ctx.stroke()
 
-  ctx.fillStyle = '#000000'
+  ctx.fillStyle = '#4b5d6e'
   let lastX: number | null = null
   for (let k = 0; k < data.values.length; k++) {
     const cFreq = printHzUnit(data.startFreq + k * data.freqRes, 6)

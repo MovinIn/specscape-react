@@ -1,11 +1,10 @@
+import { PageHeader } from '../components/PageHeader'
 export default function TermsPage() {
   return (
-    <div className="container">
+    <div className="page content-page">
       <div className="row">
         <div className="col-sm-12 text-justify">
-          <div className="page-header">
-            <h2>General Terms of Use &amp; Data License Agreement</h2>
-          </div>
+          <PageHeader title={"Terms of use & data license"} />
 
           <p>
             The following terms comprise the Acceptable Use Policy and Data

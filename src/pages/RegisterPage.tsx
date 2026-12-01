@@ -1,3 +1,4 @@
+import { PageHeader } from '../components/PageHeader'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useMatch } from 'react-router-dom'
 import { api } from '../api/client'
@@ -196,12 +197,13 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="container">
+    <div className="page-narrow content-page">
       <div className="row">
         <div className="col-sm-12">
-          <div className="page-header">
-            {!editMode ? <h2>Create a SpecScape Account</h2> : <h2>Edit Profile</h2>}
-          </div>
+          <PageHeader
+            title={!editMode ? 'Create an account' : 'Account settings'}
+            lead={!editMode ? 'Join the network to explore spectrum data and host sensors.' : undefined}
+          />
 
           {editMode ? (
             <div style={{ marginBottom: 20 }}>

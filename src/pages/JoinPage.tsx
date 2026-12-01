@@ -1,14 +1,13 @@
+import { PageHeader } from '../components/PageHeader'
 import { Link } from 'react-router-dom'
 import { AccordionPanel } from '../components/AccordionPanel'
 
 export default function JoinPage() {
   return (
-    <div className="container">
+    <div className="page content-page">
       <div className="row text-justify">
         <div className="col-sm-12">
-          <div className="page-header">
-            <h2>Join SpecScape</h2>
-          </div>
+          <PageHeader title={"Host a sensor"} />
 
           <p>There are three steps to becoming a contributor</p>
           <ol>

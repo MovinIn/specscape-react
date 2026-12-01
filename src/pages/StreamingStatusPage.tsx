@@ -7,6 +7,8 @@ import type {
   SignalingUserTime,
 } from '../api/types'
 import { HcChart } from '../components/HcChart'
+import { PageHeader } from '../components/PageHeader'
+import { Card, EmptyState, Metric } from '../components/Workspace'
 
 type ChartOptions = Record<string, unknown>
 
@@ -176,31 +178,49 @@ export default function StreamingStatusPage() {
       heading: 'Connected Sensors',
       count: status.connectedSensors?.length,
       body: (
-        <ul>
-          {(status.connectedSensors ?? []).map((c) => (
-            <li key={String(c)}>
-              {sensors[String(c)]} <small>{c}</small>
-            </li>
-          ))}
-        </ul>
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Sensor</th>
+              <th>Serial</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(status.connectedSensors ?? []).map((c) => (
+              <tr key={String(c)}>
+                <td>{sensors[String(c)] ?? <span className="ws-secondary">Unknown</span>}</td>
+                <td className="ws-mono">{c}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       ),
     },
     {
       heading: 'Connected Clients',
       count: status.connectedClients?.length,
       body: (
-        <ul>
-          {(status.connectedClients ?? []).map((c, i) => (
-            <li key={i}>{c}</li>
-          ))}
-        </ul>
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Client</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(status.connectedClients ?? []).map((c, i) => (
+              <tr key={i}>
+                <td>{c ?? <span className="ws-secondary">Anonymous</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       ),
     },
     {
       heading: 'Active RTC Sessions',
       count: status.rtc?.length,
       body: (
-        <table className="table table-condensed table-striped">
+        <table className="table">
           <thead>
             <tr>
               <th>User</th>
@@ -224,124 +244,98 @@ export default function StreamingStatusPage() {
     },
   ]
 
+  const framed = (opts: ChartOptions | null | undefined) =>
+    opts ? { ...opts, title: { text: null }, chart: { ...((opts.chart as object) ?? {}), height: null } } : null
+  const active = tabs[activePill]
+
   return (
-    <div className="container">
-      <div className="row">
-        {loading ? (
-          <div>
-            <p className="text-muted">Loading...</p>
-          </div>
-        ) : null}
-
-        <div className="col-sm-12">
-          <div className="panel panel-default">
-            <div className="panel-heading">Signaling Server Status</div>
-            <div className="panel-body">
-              {/* uib-tabset vertical pills, with the page's custom tabset template */}
-              <div className="row" style={{ margin: 10 }}>
-                <ul className="nav nav-pills nav-stacked col-sm-4">
-                  {tabs.map((t, i) => (
-                    <li key={t.heading} className={`uib-tab nav-item${activePill === i ? ' active' : ''}`}>
-                      <a
-                        href=""
-                        className="nav-link"
-                        onClick={(e) => {
-                          e.preventDefault()
-                          setActivePill(i)
-                        }}
-                      >
-                        {t.heading} <span className="label label-default pull-right">{t.count}</span>
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-                <div className="tab-content col-sm-8">
-                  {tabs.map((t, i) => (
-                    <div key={t.heading} className={`tab-pane${activePill === i ? ' active' : ''}`}>
-                      {t.body}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="row">
-        <div className="col-sm-12">
-          <div className="panel panel-default">
-            <div className="panel-heading">Most Active Users</div>
-            <div className="panel-body">
-              <div className="row">
-                <div className="col-sm-6">
-                  <HcChart options={charts?.byUser ?? null} />
-                </div>
-                <div className="col-sm-6">
-                  <table className="table table-striped table-condensed">
-                    <thead>
-                      <tr>
-                        <th>Username</th>
-                        <th>Duration (HH:mm:ss)</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {userTimes.map((d, i) => (
-                        <tr key={i}>
-                          <td>{d.uid}</td>
-                          <td>{hms(d.duration * 1000)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          </div>
+    <div className="page-wide">
+      <PageHeader
+        title="Signaling status"
+        lead="Live connections to the signaling server, refreshed every 5 seconds, and decoder usage over time."
+      />
+      <div className="ws-stack">
+        <div className="ws-metrics">
+          <Metric label="Connected sensors" value={status.connectedSensors?.length ?? '—'} icon="tower-broadcast" />
+          <Metric label="Connected clients" value={status.connectedClients?.length ?? '—'} icon="display" />
+          <Metric label="Active RTC sessions" value={status.rtc?.length ?? '—'} icon="headphones" />
+          <Metric label="Users with sessions" value={userTimes.length} icon="users" />
         </div>
 
-        <div className="col-sm-12">
-          <div className="panel panel-default">
-            <div className="panel-heading">Most Famous Sensors</div>
-            <div className="panel-body">
-              <div className="row">
-                <div className="col-sm-6">
-                  <HcChart options={charts?.bySensor ?? null} />
-                </div>
-                <div className="col-sm-6">
-                  <table className="table table-striped table-condensed">
-                    <thead>
-                      <tr>
-                        <th>Name</th>
-                        <th>Serial</th>
-                        <th>Duration (HH:mm:ss)</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {sensorTimes.map((d, i) => (
-                        <tr key={i}>
-                          <td>{sensors[String(d.sensorId)]}</td>
-                          <td>
-                            <small>{d.sensorId}</small>
-                          </td>
-                          <td>{hms(d.duration * 1000)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
+        <section className="ws-card">
+          <ul className="nav nav-tabs ws-card-tabs" role="tablist">
+            {tabs.map((t, i) => (
+              <li key={t.heading} className={activePill === i ? 'active' : undefined} role="presentation">
+                <button type="button" role="tab" aria-selected={activePill === i} onClick={() => setActivePill(i)}>
+                  {t.heading} <span className="badge">{t.count ?? 0}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="ws-card-body is-flush" role="tabpanel">
+            {loading ? (
+              <p className="muted" style={{ padding: 20, margin: 0 }}>Loading…</p>
+            ) : active.count ? (
+              <div className="ws-table-wrap">{active.body}</div>
+            ) : (
+              <EmptyState icon="plug" title={`No ${active.heading.toLowerCase()}`} description="This list updates automatically." />
+            )}
           </div>
-        </div>
+        </section>
 
-        <div className="col-sm-12">
-          <div className="panel panel-default">
-            <div className="panel-body">
-              <div>
-                <HcChart options={charts?.byHour ?? null} />
-              </div>
+        <div className="ws-grid">
+          <Card title="Most active users" description="Total decoder session time per user">
+            <div className="ws-chart is-short">
+              <HcChart options={framed(charts?.byUser)} />
             </div>
+            <table className="table table-condensed status-table">
+              <thead>
+                <tr>
+                  <th>Username</th>
+                  <th className="text-right">Duration</th>
+                </tr>
+              </thead>
+              <tbody>
+                {userTimes.map((d, i) => (
+                  <tr key={i}>
+                    <td>{d.uid}</td>
+                    <td className="text-right ws-mono">{hms(d.duration * 1000)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Card>
+
+          <Card title="Most used sensors" description="Total decoder session time per sensor">
+            <div className="ws-chart is-short">
+              <HcChart options={framed(charts?.bySensor)} />
+            </div>
+            <table className="table table-condensed status-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Serial</th>
+                  <th className="text-right">Duration</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sensorTimes.map((d, i) => (
+                  <tr key={i}>
+                    <td>{sensors[String(d.sensorId)]}</td>
+                    <td className="ws-mono">{d.sensorId}</td>
+                    <td className="text-right ws-mono">{hms(d.duration * 1000)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Card>
+
+          <div className="ws-span-2">
+            <Card title="Usage by hour" description="Share of sessions started in each hour of the day (UTC)">
+              <div className="ws-chart">
+                <HcChart options={framed(charts?.byHour)} />
+              </div>
+            </Card>
           </div>
         </div>
       </div>

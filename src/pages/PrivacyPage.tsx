@@ -1,11 +1,10 @@
+import { PageHeader } from '../components/PageHeader'
 export default function PrivacyPage() {
   return (
-    <div className="container">
+    <div className="page content-page">
       <div className="row">
         <div className="col-sm-12 text-justify">
-          <div className="page-header">
-            <h1>Privacy Policy</h1>
-          </div>
+          <PageHeader title={"Privacy policy"} />
 
           <p>
             Personal data (usually referred to just as "data" below) will

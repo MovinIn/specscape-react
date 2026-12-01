@@ -4,7 +4,7 @@ import { PageHeader } from '../components/PageHeader'
 export default function WorkWithUsPage() {
   return (
     <div className="page page-narrow">
-      <PageHeader title="Work with Us" />
+      <PageHeader title="Work with us" />
       <div className="prose stack">
         <p>
           There are no open PhD positions available at the moment. If you would

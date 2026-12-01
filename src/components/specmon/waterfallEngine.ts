@@ -441,7 +441,7 @@ export class WaterfallEngine {
     const spacer = 5
     const spacerBottom = 70
     const fontSize = 11
-    ctx.font = `${fontSize}px Verdana`
+    ctx.font = `${fontSize}px Inter, -apple-system, "Segoe UI", sans-serif`
     ctx.strokeStyle = 'rgba(0, 0, 0)'
     ctx.lineWidth = 1
 
@@ -467,7 +467,7 @@ export class WaterfallEngine {
     this.resolution[0] = plotWidth / maxLineLength
     const res = this.resolution
 
-    ctx.fillStyle = '#000000'
+    ctx.fillStyle = '#4b5d6e'
 
     ctx.save()
     ctx.translate(spacer, height / 2)
@@ -503,7 +503,7 @@ export class WaterfallEngine {
     ctx.stroke()
 
     // frequency ticks, skipped where they would collide
-    ctx.fillStyle = '#000000'
+    ctx.fillStyle = '#4b5d6e'
     let lastX: number | null = null
     for (let i = 0; i < data.values[0].length; i++) {
       const cFreq = printHzUnit(data.startFreq + i * data.freqRes, 6)
@@ -649,9 +649,9 @@ export function drawColorLegend(
   ctx.fillRect(0, 0, legendWidth, legendHeight)
 
   const textX = 35
-  ctx.font = '12px Verdana, sans-serif'
+  ctx.font = '12px Inter, -apple-system, "Segoe UI", sans-serif'
   ctx.textBaseline = 'alphabetic'
-  ctx.fillStyle = '#000000'
+  ctx.fillStyle = '#4b5d6e'
   const ascent = 10
   ctx.fillText(`${scaleMax} dB`, textX, ascent)
   ctx.fillText(`${scaleMin} dB`, textX, legendHeight - 2)
@@ -663,11 +663,11 @@ export function drawColorLegend(
   for (let i = 0; i < legendHeight; i += rowH) {
     const v = scaleMax - (range / legendHeight) * i
     if (v < valMax && !upperLabelDrawn && valMax < scaleMax) {
-      ctx.fillStyle = '#000000'
+      ctx.fillStyle = '#4b5d6e'
       ctx.fillText(`${valMax} dB`, textX, Math.max(ascent * 2, i + ascent / 2))
       upperLabelDrawn = true
     } else if (v < valQ1 && !lowerLabelDrawn) {
-      ctx.fillStyle = '#000000'
+      ctx.fillStyle = '#4b5d6e'
       ctx.fillText(`${valQ1} dB`, textX, Math.min(legendHeight - ascent, i + ascent / 2))
       lowerLabelDrawn = true
       ctx.fillStyle = '#ffffff'

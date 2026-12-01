@@ -1,3 +1,4 @@
+import { PageHeader } from '../components/PageHeader'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 
@@ -60,37 +61,25 @@ export default function SensorTokenPage() {
   }, [expirationDate])
 
   return (
-    <div className="container">
-      <div className="row">
-        <div className="col-sm-12">
-          <h1>Sensor Registration Token</h1>
-
-          <p>
-            The sensor registration can be used to connect your sensor to
-            your SpecScape account.
-          </p>
-
-          {token !== null ? (
-            <div style={{ textAlign: 'center' }}>
-              <p style={{ fontSize: '3em' }}>{token.value}</p>
-              {expires !== null ? (
-                <p className="text-muted">expires in {expires}</p>
-              ) : null}
-
-              <button
-                className="btn btn-default btn-sm"
-                onClick={newToken}
-              >
-                New Token
-              </button>
-            </div>
-          ) : (
-            <div className="text-center">
-              <h4>Loading...</h4>
-            </div>
-          )}
-        </div>
-      </div>
+    <div className="page-narrow">
+      <PageHeader
+        title="Registration token"
+        lead="Enter this token on your sensor to connect it to your SpecScape account."
+      />
+      <section className="ws-card token-card">
+        {token !== null ? (
+          <>
+            <span className="ws-field-label">Your token</span>
+            <p className="token-value">{token.value}</p>
+            {expires !== null ? <p className="ws-secondary token-expiry"><i className="fa-regular fa-clock" aria-hidden="true" /> Expires in {expires}</p> : null}
+            <button className="btn btn-default btn-sm" onClick={newToken}>
+              <i className="fa-solid fa-rotate" aria-hidden="true" /> Generate a new token
+            </button>
+          </>
+        ) : (
+          <p className="muted" style={{ margin: 0 }}>Loading…</p>
+        )}
+      </section>
     </div>
   )
 }

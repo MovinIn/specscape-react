@@ -193,83 +193,91 @@ export function SpecMonMapView({ center, occupancyThresholdDb }: Props) {
   }
 
   return (
-    <div>
-      <div className="es-sbar specmon-map-controls">
-        <form className="form-inline" onSubmit={(e) => e.preventDefault()}>
-          <label htmlFor="map-band">Band</label>
-          <select id="map-band" className="form-control input-sm" value={bandKey} onChange={(e) => pickBand(e.target.value)}>
-            {BAND_PRESETS.map((b) => (
-              <option key={b.key} value={b.key}>
-                {b.label}
-              </option>
-            ))}
-            <option value="custom">Custom</option>
-          </select>
-          <input
-            type="number"
-            className="form-control input-sm map-mhz"
-            aria-label="Start frequency in MHz"
-            step={0.1}
-            value={+(freqMin / 1e6).toFixed(3)}
-            onChange={(e) => setCustomFreq('min', e.target.value)}
-          />
-          –
-          <input
-            type="number"
-            className="form-control input-sm map-mhz"
-            aria-label="Stop frequency in MHz"
-            step={0.1}
-            value={+(freqMax / 1e6).toFixed(3)}
-            onChange={(e) => setCustomFreq('max', e.target.value)}
-          />
-          MHz
-          {' | '}
-          <label htmlFor="map-metric">Metric</label>
-          <select id="map-metric" className="form-control input-sm" value={metric} onChange={(e) => setMetric(e.target.value as GeoMetric)}>
-            {METRICS.map((m) => (
-              <option key={m.key} value={m.key}>
-                {m.label}
-              </option>
-            ))}
-          </select>
-          {' | '}
-          <label htmlFor="map-res" title="H3 resolution; Auto follows the map zoom">
-            Hex size
-          </label>
-          <select
-            id="map-res"
-            className="form-control input-sm"
-            value={String(resMode)}
-            onChange={(e) => setResMode(e.target.value === 'auto' ? 'auto' : Number(e.target.value))}
-          >
-            <option value="auto">Auto (res {resForZoom(zoom)})</option>
-            {Object.entries(H3_EDGE_M).map(([r, m]) => (
-              <option key={r} value={r}>
-                res {r} · {formatDistance(m)} edge
-              </option>
-            ))}
-          </select>
-          {' | '}
-          <label htmlFor="map-fill" title="Estimate empty hexagons from measured neighbours (inverse distance)">
-            Gap fill
-          </label>
-          <select id="map-fill" className="form-control input-sm" value={fillRings} onChange={(e) => setFillRings(Number(e.target.value))}>
-            <option value={0}>Off</option>
-            <option value={1}>1 ring</option>
-            <option value={2}>2 rings</option>
-          </select>
-          {' | '}
-          <label htmlFor="map-scale">Colour scale</label>
-          <select id="map-scale" className="form-control input-sm" value={fitScale ? 'fit' : 'fixed'} onChange={(e) => setFitScale(e.target.value === 'fit')}>
-            <option value="fixed">Fixed</option>
-            <option value="fit">Fit to data</option>
-          </select>
+    <div className="ws-stack">
+      <section className="ws-card specmon-controls" aria-label="Map controls">
+        <form className="specmon-controls-row" onSubmit={(e) => e.preventDefault()}>
+          <div className="ws-field">
+            <label className="ws-field-label" htmlFor="map-band">Band</label>
+            <select id="map-band" className="form-control input-sm" value={bandKey} onChange={(e) => pickBand(e.target.value)}>
+              {BAND_PRESETS.map((b) => (
+                <option key={b.key} value={b.key}>
+                  {b.label}
+                </option>
+              ))}
+              <option value="custom">Custom</option>
+            </select>
+          </div>
+          <div className="ws-field">
+            <span className="ws-field-label">Range (MHz)</span>
+            <div className="specmon-range">
+              <input
+                type="number"
+                className="form-control input-sm map-mhz"
+                aria-label="Start frequency in MHz"
+                step={0.1}
+                value={+(freqMin / 1e6).toFixed(3)}
+                onChange={(e) => setCustomFreq('min', e.target.value)}
+              />
+              <span aria-hidden="true">–</span>
+              <input
+                type="number"
+                className="form-control input-sm map-mhz"
+                aria-label="Stop frequency in MHz"
+                step={0.1}
+                value={+(freqMax / 1e6).toFixed(3)}
+                onChange={(e) => setCustomFreq('max', e.target.value)}
+              />
+            </div>
+          </div>
+          <div className="ws-field">
+            <label className="ws-field-label" htmlFor="map-metric">Metric</label>
+            <select id="map-metric" className="form-control input-sm" value={metric} onChange={(e) => setMetric(e.target.value as GeoMetric)}>
+              {METRICS.map((m) => (
+                <option key={m.key} value={m.key}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="ws-field">
+            <label className="ws-field-label" htmlFor="map-res" title="H3 resolution; Auto follows the map zoom">
+              Hex size
+            </label>
+            <select
+              id="map-res"
+              className="form-control input-sm"
+              value={String(resMode)}
+              onChange={(e) => setResMode(e.target.value === 'auto' ? 'auto' : Number(e.target.value))}
+            >
+              <option value="auto">Auto (res {resForZoom(zoom)})</option>
+              {Object.entries(H3_EDGE_M).map(([r, m]) => (
+                <option key={r} value={r}>
+                  res {r} · {formatDistance(m)} edge
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="ws-field">
+            <label className="ws-field-label" htmlFor="map-fill" title="Estimate empty hexagons from measured neighbours (inverse distance)">
+              Gap fill
+            </label>
+            <select id="map-fill" className="form-control input-sm" value={fillRings} onChange={(e) => setFillRings(Number(e.target.value))}>
+              <option value={0}>Off</option>
+              <option value={1}>1 ring</option>
+              <option value={2}>2 rings</option>
+            </select>
+          </div>
+          <div className="ws-field">
+            <label className="ws-field-label" htmlFor="map-scale">Colour scale</label>
+            <select id="map-scale" className="form-control input-sm" value={fitScale ? 'fit' : 'fixed'} onChange={(e) => setFitScale(e.target.value === 'fit')}>
+              <option value="fixed">Fixed</option>
+              <option value="fit">Fit to data</option>
+            </select>
+          </div>
         </form>
-      </div>
 
-      <div className="es-sbar specmon-map-controls">
-        <div className="specmon-map-window">
-          <span className="specmon-map-label">Time window</span>
+        <div className="specmon-controls-row specmon-map-window">
+          <span className="ws-field-label">Time window</span>
           {ds && window_ ? (
             <RzSlider
               value={window_[0]}
@@ -285,24 +293,25 @@ export function SpecMonMapView({ center, occupancyThresholdDb }: Props) {
             <span className="muted">—</span>
           )}
         </div>
-        <div className="specmon-map-sensors">
-          <span className="specmon-map-label">Sensors</span>
+        <div className="specmon-controls-row specmon-map-sensors">
+          <span className="ws-field-label">Sensors</span>
           {ds?.sensors.map((s) => (
-            <label key={s.serial} className="checkbox-inline">
+            <label key={s.serial} className="ws-check">
               <input type="checkbox" checked={!hiddenSensors.has(s.serial)} onChange={() => toggleSensor(s.serial)} /> {s.name}
             </label>
           ))}
-          <span className="specmon-map-sep">|</span>
-          <label className="checkbox-inline">
+          <span className="specmon-map-sep" aria-hidden="true" />
+          <span className="ws-field-label">Layers</span>
+          <label className="ws-check">
             <input type="checkbox" checked={showTracks} onChange={(e) => setShowTracks(e.target.checked)} /> Tracks
           </label>
           {ds?.sources && (
-            <label className="checkbox-inline" title="Where the synthetic data's modelled transmitters for this band are">
+            <label className="ws-check" title="Where the synthetic data's modelled transmitters for this band are">
               <input type="checkbox" checked={showSources} onChange={(e) => setShowSources(e.target.checked)} /> Transmitters
             </label>
           )}
         </div>
-      </div>
+      </section>
 
       {ds?.synthetic && (
         <div className="alert alert-warning specmon-map-note" role="status">
@@ -316,42 +325,50 @@ export function SpecMonMapView({ center, occupancyThresholdDb }: Props) {
         </div>
       )}
 
-      <div style={{ position: 'relative' }}>
-        <H3HeatmapMap
-          key={centerKey}
-          cells={cells}
-          domain={domain}
-          legendTitle={legendTitle}
-          formatValue={formatValue}
-          describeCell={describeCell}
-          selectedId={selectedId}
-          onSelect={setSelectedId}
-          onZoom={setZoom}
-          tracks={tracks}
-          sources={sources}
-          center={center}
-        />
-        {loading && <div className="es-loader specmon-map-loader" />}
-      </div>
-
-      <div className="es-sbar">
-        <div className="es-msgbox pull-left">
-          {!loading && ds && measuredCount === 0 ? 'No sweeps in this band, window and sensor selection' : ''}
+      <section className="ws-card" aria-label="Spectrum map">
+        <header className="ws-card-header">
+          <div className="ws-card-title">
+            <div>
+              <h2>{legendTitle}</h2>
+              <p>
+                {!loading && ds && measuredCount === 0
+                  ? 'No sweeps in this band, window and sensor selection'
+                  : 'Click a hexagon to inspect it.'}
+              </p>
+            </div>
+          </div>
+          <dl className="specmon-readout">
+            <div><dt>Hexagons</dt><dd>{measuredCount}</dd></div>
+            <div><dt>Sweeps</dt><dd>{sweepCount}</dd></div>
+            <div><dt>Resolution</dt><dd>res {res} · {formatDistance(H3_EDGE_M[res])}</dd></div>
+            <div><dt>Window</dt><dd>{deferredWindow ? `${hhmm(deferredWindow[0])}–${hhmm(deferredWindow[1])}` : '—'}</dd></div>
+          </dl>
+        </header>
+        <div className="specmon-map-frame">
+          <H3HeatmapMap
+            key={centerKey}
+            cells={cells}
+            domain={domain}
+            legendTitle={legendTitle}
+            formatValue={formatValue}
+            describeCell={describeCell}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            onZoom={setZoom}
+            tracks={tracks}
+            sources={sources}
+            center={center}
+          />
+          {loading && <div className="es-loader specmon-map-loader" />}
         </div>
-        Hexagons <span className="es-sbar-val">{measuredCount}</span>
-        Sweeps <span className="es-sbar-val">{sweepCount}</span>
-        Resolution{' '}
-        <span className="es-sbar-val">
-          res {res} · {formatDistance(H3_EDGE_M[res])}
-        </span>
-        Window{' '}
-        <span className="es-sbar-val">{deferredWindow ? `${hhmm(deferredWindow[0])}–${hhmm(deferredWindow[1])}` : '—'}</span>
-      </div>
+      </section>
 
-      <div className="row">
-        <div className="col-sm-4">
-          <div className="panel specmon-map-cell">
-            <h4>Selected hexagon</h4>
+      <div className="ws-grid-aside specmon-map-detail">
+        <section className="ws-card specmon-map-cell">
+          <header className="ws-card-header">
+            <div className="ws-card-title"><div><h2>Selected hexagon</h2></div></div>
+          </header>
+          <div className={`ws-card-body${selected ? ' is-flush' : ''}`}>
             {selected ? (
               <table className="table table-condensed">
                 <tbody>
@@ -389,36 +406,41 @@ export function SpecMonMapView({ center, occupancyThresholdDb }: Props) {
                 </tbody>
               </table>
             ) : (
-              <p className="muted">Click a hexagon to see its values and spectrum.</p>
+              <p className="muted" style={{ margin: 0 }}>Click a hexagon to see its values and spectrum.</p>
             )}
           </div>
-        </div>
-        <div className="col-sm-8">
-          <h4 className="specmon-map-spectrum-title">
-            Mean spectrum in hexagon
-            {selFreq != null && (
-              <small>
-                {' '}
-                {formatHz(selFreq)} · {selSnr != null ? `${selSnr.toFixed(1)} dB` : '—'}
-              </small>
+        </section>
+        <section className="ws-card">
+          <header className="ws-card-header">
+            <div className="ws-card-title">
+              <div>
+                <h2>Mean spectrum in hexagon</h2>
+                <p>
+                  {selFreq != null
+                    ? `${formatHz(selFreq)} · ${selSnr != null ? `${selSnr.toFixed(1)} dB` : '—'}`
+                    : 'Averaged over every sweep in the selected hexagon.'}
+                </p>
+              </div>
+            </div>
+          </header>
+          <div className="ws-card-body">
+            {!selected ? (
+              <p className="muted" style={{ margin: 0 }}>Select a hexagon on the map to plot its spectrum.</p>
+            ) : !selectedSpectrum ? (
+              <p className="muted" style={{ margin: 0 }}>This hexagon was estimated from its neighbours and has no sweeps of its own.</p>
+            ) : (
+              <EsBarPlot
+                data={selectedSpectrum}
+                ylim={YLIM}
+                selFreq={selFreq}
+                onSelect={(f, v) => {
+                  setSelFreq(f)
+                  setSelSnr(v)
+                }}
+              />
             )}
-          </h4>
-          {!selected ? (
-            <p className="muted">The band&apos;s spectrum, averaged over every sweep in the selected hexagon, appears here.</p>
-          ) : !selectedSpectrum ? (
-            <p className="muted">This hexagon was estimated from its neighbours and has no sweeps of its own.</p>
-          ) : (
-            <EsBarPlot
-              data={selectedSpectrum}
-              ylim={YLIM}
-              selFreq={selFreq}
-              onSelect={(f, v) => {
-                setSelFreq(f)
-                setSelSnr(v)
-              }}
-            />
-          )}
-        </div>
+          </div>
+        </section>
       </div>
     </div>
   )

@@ -5,7 +5,7 @@ export default function SensorSetupPage() {
   return (
     <div className="page page-narrow">
       <PageHeader
-        title="Sensor Installation and Setup"
+        title="Sensor setup"
         lead="Flash the SpecScape image, connect Ethernet, and register the node with your account."
       />
       <div className="prose stack">

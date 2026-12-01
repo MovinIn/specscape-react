@@ -1,3 +1,4 @@
+import { PageHeader } from '../components/PageHeader'
 type Param = {
   name: string
   description: string
@@ -408,9 +409,12 @@ function OperationPanel({ op }: { op: Operation }) {
 
 export default function ApiSpecPage() {
   return (
-    <div className="container">
-      <div className="container">
-        <h1>SpecScape Data API</h1>
+    <div className="page api-page">
+      <div>
+        <PageHeader
+          title="Data API"
+          lead="An open REST API for sensor metadata and aggregated spectrum measurements."
+        />
 
         <div className="alert alert-success">
           For code snippets and examples on how to use this API, have a look

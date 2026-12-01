@@ -1,11 +1,10 @@
+import { PageHeader } from '../components/PageHeader'
 export default function PartnersPage() {
   return (
-    <div className="container">
+    <div className="page content-page">
       <div className="row">
         <div className="col-sm-12">
-          <div className="page-header">
-            <h2>Partners</h2>
-          </div>
+          <PageHeader title={"Partners"} />
 
           <p className="text-justify">
             SpecScape is a project that could not exist without its feeders

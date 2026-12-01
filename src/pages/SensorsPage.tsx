@@ -4,6 +4,8 @@ import { api } from '../api/client'
 import type { ControllerInfo, Sensor, SensorStatusEntry } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 import { EsLeafletMap, type MapSensor } from '../components/EsLeafletMap'
+import { PageHeader } from '../components/PageHeader'
+import { Card, EmptyState, Metric, Pill } from '../components/Workspace'
 
 const POLL_MS = 10_000
 const LIVE_POLL_MS = 2_000
@@ -34,7 +36,7 @@ function fmtDateTime(epochSeconds?: number | string | null): string {
   )
 }
 
-/** Mirrors the label markup of the original sensormap template. */
+/** Status chip; the rules mirror the original sensormap template. */
 function StatusLabel({
   sensor,
   controller,
@@ -43,44 +45,29 @@ function StatusLabel({
   controller?: ControllerInfo
 }) {
   if (sensor.sensing && !sensor.liveDecoding) {
-    return (
-      <span className="label label-success" title="Sensor is sending data for a campaign">
-        sensing
-      </span>
-    )
+    return <Pill tone="green" title="Sensor is sending data for a campaign">Sensing</Pill>
   }
   if (sensor.sensing && sensor.liveDecoding) {
-    return (
-      <span className="label label-info" title="Sensor is live decoding">
-        sensing
-      </span>
-    )
+    return <Pill tone="violet" title="Sensor is live decoding">Live decoding</Pill>
   }
   if (!controller || controller.Status === 'OFF') {
-    return (
-      <span className="label label-danger" title="Sensor is not connected">
-        offline
-      </span>
-    )
+    return <Pill tone="grey" title="Sensor is not connected">Offline</Pill>
   }
   if (controller.Status === 'ERROR') {
-    return (
-      <span className="label label-danger" title="Sensor is in an error state">
-        ERROR
-      </span>
-    )
+    return <Pill tone="red" title="Sensor is in an error state">Error</Pill>
   }
-  return <span className="label label-info">{controller.Status}</span>
+  return <Pill tone="blue">{controller.Status}</Pill>
 }
 
 function LastStatusCell({ sensor }: { sensor: Sensor }) {
   if (!sensor.lastConnectionEvent) {
     return (
-      <i title="Sensor has never sent any data">unknown</i>
+      <span className="ws-secondary" title="Sensor has never sent any data">Never</span>
     )
   }
   return (
     <span
+      className="ws-secondary"
       title={
         sensor.sensing
           ? 'Time since sensor is sending data'
@@ -92,17 +79,111 @@ function LastStatusCell({ sensor }: { sensor: Sensor }) {
   )
 }
 
-function PositionBadge({ sensor, short }: { sensor: Sensor; short?: boolean }) {
+function PositionBadge({ sensor }: { sensor: Sensor }) {
   if (sensor.mobile) {
     return (
-      <span className="label label-success" title="Live GPS position, updated every few seconds">
-        LIVE
-      </span>
+      <Pill tone="amber" title="Live GPS position, updated every few seconds">Mobile · live GPS</Pill>
     )
   }
   const indoor = Boolean(sensor.position?.indoor)
-  if (short) return <span className="badge">{indoor ? 'IN' : 'OUT'}</span>
-  return <span className="badge">{indoor ? 'INDOOR' : 'OUTDOOR'}</span>
+  return (
+    <span className="sensor-position">
+      <i className={`fa-solid fa-${indoor ? 'house' : 'tree'}`} aria-hidden="true" />
+      {indoor ? 'Indoor' : 'Outdoor'}
+    </span>
+  )
+}
+
+function RowActions({ sensor, editable }: { sensor: Sensor; editable: boolean }) {
+  return (
+    <span className="ws-row-actions">
+      {editable && (
+        <Link to={`/sensors/${sensor.id}`} className="ws-icon-btn" title="Edit sensor" aria-label={`Edit ${sensor.name ?? 'sensor'}`}>
+          <i className="fa-solid fa-pen" aria-hidden="true" />
+        </Link>
+      )}
+      <Link to={`/specmon?sensor=${sensor.serial}`} className="ws-icon-btn has-label" title="Open in Spectrum Monitor">
+        <i className="fa-solid fa-wave-square" aria-hidden="true" />
+        Spectrum
+      </Link>
+      <Link to={`/spectrum-decoder?sensor=${sensor.serial}`} className="ws-icon-btn has-label" title="Open in Spectrum Decoder">
+        <i className="fa-solid fa-satellite-dish" aria-hidden="true" />
+        Decoder
+      </Link>
+    </span>
+  )
+}
+
+type Column = 'serial' | 'name' | 'operator' | 'position' | 'deployed' | 'firmware' | 'status' | 'last'
+const COLUMN_TITLES: Record<Column, string> = {
+  serial: 'Serial', name: 'Name', operator: 'Operator', position: 'Position', deployed: 'Deployed',
+  firmware: 'Firmware', status: 'Status', last: 'Last report',
+}
+
+function SensorTable({
+  sensors,
+  columns,
+  editable,
+  selectedSerial,
+  statusMap,
+  onSelect,
+  onStatus,
+  empty,
+}: {
+  sensors: Sensor[]
+  columns: Column[]
+  editable: boolean
+  selectedSerial: string | null
+  statusMap: Record<string, ControllerInfo>
+  onSelect: (s: Sensor) => void
+  onStatus: (s: Sensor) => void
+  empty: string
+}) {
+  if (sensors.length === 0) {
+    return <EmptyState icon="tower-broadcast" title={empty} />
+  }
+  const cell = (s: Sensor, c: Column) => {
+    switch (c) {
+      case 'serial': return <span className="ws-mono">{s.serial}</span>
+      case 'name': return <strong className="sensor-name">{s.name}</strong>
+      case 'operator': return <span title={s.operator ?? undefined}>{s.uid}</span>
+      case 'position': return <PositionBadge sensor={s} />
+      case 'deployed': return <span className="ws-secondary">{fmtDate(s.deployed) || '—'}</span>
+      case 'firmware': return <span className="ws-mono">{statusMap[String(s.serial)]?.SoftwareInfo?.ElectrosensePackage ?? '—'}</span>
+      case 'status': return (
+        <button type="button" className="sensor-status-btn" onClick={(e) => { e.stopPropagation(); onStatus(s) }} title="Show administrative details">
+          <StatusLabel sensor={s} controller={statusMap[String(s.serial)]} />
+        </button>
+      )
+      case 'last': return <LastStatusCell sensor={s} />
+    }
+  }
+  return (
+    <div className="ws-table-wrap">
+      <table className="table table-hover table-pointer sensors-table">
+        <thead>
+          <tr>
+            {columns.map((c) => <th key={c}>{COLUMN_TITLES[c]}</th>)}
+            <th><span className="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {sensors.map((s) => (
+            <tr
+              key={String(s.serial)}
+              className={selectedSerial === String(s.serial) ? 'active' : undefined}
+              onClick={() => onSelect(s)}
+            >
+              {columns.map((c) => <td key={c}>{cell(s, c)}</td>)}
+              <td className="text-right" onClick={(e) => e.stopPropagation()}>
+                <RowActions sensor={s} editable={editable} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
 }
 
 export default function SensorsPage() {
@@ -179,236 +260,96 @@ export default function SensorsPage() {
     ? statusMap[String(statusDialog.serial)]
     : undefined
 
+  const online = sensors.filter((s) => s.sensing).length
+  const mobileCount = sensors.filter((s) => s.mobile).length
+  const selectedSerial = selected ? String(selected.serial) : null
+  const tableProps = {
+    selectedSerial,
+    statusMap,
+    onSelect: setSelected,
+    onStatus: setStatusDialog,
+  }
+
   return (
-    <div className="sensors-page">
-      <div className="sensors-layout">
-        <div className="sensors-map-col">
-          <EsLeafletMap
-            sensors={mapSensors}
-            scrolling
-            fitCluster
-            selectedSerial={selected ? String(selected.serial) : null}
-            height="100%"
-            onSelect={(serial) => {
-              const found = sensors.find((s) => String(s.serial) === serial)
-              setSelected(found ?? null)
-            }}
-          />
+    <div className="page-wide sensors-page">
+      <PageHeader
+        title="Sensors"
+        lead="Every sensor in the network, with live status. Select a row to locate it on the map."
+        actions={
+          <Link to="/sensors/add" className="btn btn-primary">
+            <i className="fa-solid fa-plus" aria-hidden="true" /> Add sensor
+          </Link>
+        }
+      />
+
+      <div className="ws-stack">
+        <div className="ws-metrics">
+          <Metric label="Registered sensors" value={sensors.length} icon="tower-broadcast" />
+          <Metric label="Sensing now" value={online} icon="signal" note={sensors.length ? `${Math.round((online / sensors.length) * 100)}% of the network` : undefined} />
+          {isAdmin ? (
+            <Metric label="Offline" value={sensors.length - online} icon="plug-circle-xmark" />
+          ) : (
+            <Metric label="My sensors" value={sensors.filter((s) => s.uid === user?.username).length} icon="user" />
+          )}
+          <Metric label="Mobile sensors" value={mobileCount} icon="location-crosshairs" note={mobileCount ? 'Positions refresh every 2 s' : undefined} />
         </div>
 
-        <div className="sensors-list-col">
-          <div className="row">
-            <div className="col-sm-9">
-              <Link to="/sensors/add" className="btn btn-success btn-sm">
-                <span className="glyphicon glyphicon-plus-sign" />
-                &nbsp;Add Sensor
-              </Link>
-            </div>
-            <div className="col-sm-3">
-              <div className="input-group input-group-sm">
-                <span className="input-group-addon">
-                  <span className="glyphicon glyphicon-search" />
-                </span>
-                <input
-                  type="search"
-                  className="form-control"
-                  placeholder="Search"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-              </div>
-            </div>
+        <Card
+          title="Network map"
+          description={selected ? `Selected: ${selected.name ?? selected.serial}` : 'Click a marker to select a sensor.'}
+          icon="map-location-dot"
+          flush
+          actions={selected ? (
+            <button type="button" className="btn btn-default btn-sm" onClick={() => setSelected(null)}>Clear selection</button>
+          ) : undefined}
+        >
+          <div className="sensors-map-col">
+            <EsLeafletMap
+              sensors={mapSensors}
+              scrolling
+              fitCluster
+              selectedSerial={selectedSerial}
+              height="100%"
+              onSelect={(serial) => {
+                const found = sensors.find((s) => String(s.serial) === serial)
+                setSelected(found ?? null)
+              }}
+            />
           </div>
+        </Card>
 
-          {!isAdmin && (
+        {(() => {
+          const search_ = (
+            <label className="ws-search">
+              <span className="sr-only">Search sensors</span>
+              <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
+              <input
+                type="search"
+                className="form-control input-sm"
+                placeholder="Search by name, serial, operator…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </label>
+          )
+          if (isAdmin) {
+            return (
+              <Card title="All sensors" description={`${filtered.length} of ${sensors.length} shown`} icon="list" flush actions={search_}>
+                <SensorTable {...tableProps} sensors={filtered} editable columns={['serial', 'name', 'operator', 'position', 'deployed', 'firmware', 'status', 'last']} empty="No sensors match your search" />
+              </Card>
+            )
+          }
+          return (
             <>
-              <div className="row">
-                <div className="col-sm-12">
-                  <h2>My Sensors</h2>
-                  <table className="table table-striped table-condensed table-pointer" width="100%">
-                    <thead>
-                      <tr>
-                        <th>Serial</th>
-                        <th>Name</th>
-                        <th>Position</th>
-                        <th>Deployed</th>
-                        <th>Status</th>
-                        <th>Last Status</th>
-                        <th />
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {mySensors.length === 0 ? (
-                        <tr>
-                          <td colSpan={7} className="text-center">
-                            No items
-                          </td>
-                        </tr>
-                      ) : (
-                        mySensors.map((s) => (
-                          <tr key={String(s.serial)} style={{ cursor: 'pointer' }}>
-                            <td onClick={() => setSelected(s)}>{s.serial}</td>
-                            <td onClick={() => setSelected(s)}>{s.name}</td>
-                            <td onClick={() => setSelected(s)}>
-                              <PositionBadge sensor={s} short />
-                            </td>
-                            <td onClick={() => setSelected(s)}>{fmtDate(s.deployed)}</td>
-                            <td onClick={() => setStatusDialog(s)}>
-                              <StatusLabel sensor={s} controller={statusMap[String(s.serial)]} />
-                            </td>
-                            <td onClick={() => setSelected(s)}>
-                              <LastStatusCell sensor={s} />
-                            </td>
-                            <td className="text-right">
-                              <Link to={`/sensors/${s.id}`} className="btn btn-default btn-xs" title="Edit Sensor">
-                                <span className="glyphicon glyphicon-edit" />
-                              </Link>{' '}
-                              <Link
-                                to={`/specmon?sensor=${s.serial}`}
-                                className="btn btn-primary btn-xs"
-                                title="Show Spectrum"
-                              >
-                                <span className="glyphicon glyphicon-signal" />
-                              </Link>{' '}
-                              <Link
-                                to={`/spectrum-decoder?sensor=${s.serial}`}
-                                className="btn btn-xs"
-                                style={{ backgroundColor: '#7b3fb5', color: '#fff' }}
-                                title="Open Spectrum Decoder"
-                              >
-                                <span className="glyphicon glyphicon-headphones" />
-                              </Link>
-                            </td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              <div className="row">
-                <div className="col-sm-12">
-                  <h2>Other Sensors</h2>
-                  <table className="table table-striped table-condensed table-pointer" width="100%">
-                    <thead>
-                      <tr>
-                        <th>Name</th>
-                        <th>Position</th>
-                        <th>Deployed</th>
-                        <th>Status</th>
-                        <th>Last Status</th>
-                        <th />
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {otherSensors.map((s) => (
-                        <tr key={String(s.serial)} style={{ cursor: 'pointer' }}>
-                          <td onClick={() => setSelected(s)}>{s.name}</td>
-                          <td onClick={() => setSelected(s)}>
-                            <PositionBadge sensor={s} />
-                          </td>
-                          <td onClick={() => setSelected(s)}>{fmtDate(s.deployed)}</td>
-                          <td onClick={() => setStatusDialog(s)}>
-                            <StatusLabel sensor={s} controller={statusMap[String(s.serial)]} />
-                          </td>
-                          <td onClick={() => setSelected(s)}>
-                            <LastStatusCell sensor={s} />
-                          </td>
-                          <td className="text-right" style={{ whiteSpace: 'nowrap' }}>
-                            <Link
-                              to={`/specmon?sensor=${s.serial}`}
-                              className="btn btn-primary btn-xs"
-                              title="Show Spectrum"
-                            >
-                              <span className="glyphicon glyphicon-signal" />
-                              &nbsp;Spectrum
-                            </Link>{' '}
-                            <Link
-                              to={`/spectrum-decoder?sensor=${s.serial}`}
-                              className="btn btn-xs"
-                              style={{ backgroundColor: '#7b3fb5', color: '#fff' }}
-                              title="Open Spectrum Decoder"
-                            >
-                              <span className="glyphicon glyphicon-headphones" />
-                              &nbsp;Decoder
-                            </Link>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+              <Card title="My sensors" description="Sensors you operate" icon="user" flush actions={search_}>
+                <SensorTable {...tableProps} sensors={mySensors} editable columns={['serial', 'name', 'position', 'deployed', 'status', 'last']} empty={search ? 'No sensors match your search' : 'You have not registered a sensor yet'} />
+              </Card>
+              <Card title="Other sensors" description="Sensors operated by the community" icon="users" flush>
+                <SensorTable {...tableProps} sensors={otherSensors} editable={false} columns={['name', 'position', 'deployed', 'status', 'last']} empty="No sensors match your search" />
+              </Card>
             </>
-          )}
-
-          {isAdmin && (
-            <div className="row">
-              <div className="col-sm-12">
-                <table className="table table-striped table-condensed table-pointer" width="100%">
-                  <thead>
-                    <tr>
-                      <th>Serial</th>
-                      <th>Name</th>
-                      <th>Operator</th>
-                      <th>Position</th>
-                      <th>Deployed</th>
-                      <th>F/W</th>
-                      <th>Status</th>
-                      <th>Last Status</th>
-                      <th />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filtered.map((s) => (
-                      <tr key={String(s.serial)} style={{ cursor: 'pointer' }}>
-                        <td onClick={() => setSelected(s)}>{s.serial}</td>
-                        <td onClick={() => setSelected(s)}>{s.name}</td>
-                        <td onClick={() => setSelected(s)}>
-                          <span title={s.operator ?? undefined}>{s.uid}</span>
-                        </td>
-                        <td onClick={() => setSelected(s)}>
-                          <PositionBadge sensor={s} />
-                        </td>
-                        <td onClick={() => setSelected(s)}>{fmtDate(s.deployed)}</td>
-                        <td onClick={() => setSelected(s)}>
-                          {statusMap[String(s.serial)]?.SoftwareInfo?.ElectrosensePackage ?? ''}
-                        </td>
-                        <td onClick={() => setStatusDialog(s)}>
-                          <StatusLabel sensor={s} controller={statusMap[String(s.serial)]} />
-                        </td>
-                        <td onClick={() => setSelected(s)}>
-                          <LastStatusCell sensor={s} />
-                        </td>
-                        <td className="text-right">
-                          <Link to={`/sensors/${s.id}`} className="btn btn-default btn-xs" title="Edit Sensor">
-                            <span className="glyphicon glyphicon-edit" />
-                          </Link>{' '}
-                          <Link
-                            to={`/specmon?sensor=${s.serial}`}
-                            className="btn btn-primary btn-xs"
-                            title="Show Spectrum"
-                          >
-                            <span className="glyphicon glyphicon-signal" />
-                          </Link>{' '}
-                          <Link
-                            to={`/spectrum-decoder?sensor=${s.serial}`}
-                            className="btn btn-xs"
-                            style={{ backgroundColor: '#7b3fb5', color: '#fff' }}
-                            title="Open Spectrum Decoder"
-                          >
-                            <span className="glyphicon glyphicon-headphones" />
-                          </Link>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-        </div>
+          )
+        })()}
       </div>
 
       {statusDialog && statusRows && (
@@ -418,11 +359,11 @@ export default function SensorsPage() {
         >
           <div className="modal-dialog-custom" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h3 className="modal-title">Administrative Details</h3>
+              <h3 className="modal-title">{statusDialog.name ?? 'Sensor'} · administrative details</h3>
             </div>
             <div className="modal-body">
               <h4>Status</h4>
-              <table className="table table-condensed">
+              <table className="table table-condensed sensor-detail-table">
                 <tbody>
                   {Object.entries(statusRows).map(([k, v]) => (
                     <tr key={k}>
@@ -436,7 +377,7 @@ export default function SensorsPage() {
               </table>
 
               <h4>Information</h4>
-              <table className="table table-condensed">
+              <table className="table table-condensed sensor-detail-table">
                 <tbody>
                   {Object.entries(statusDialog).map(([k, v]) => (
                     <tr key={k}>

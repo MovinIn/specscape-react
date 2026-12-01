@@ -33,83 +33,69 @@ export default function AuthPage() {
 
   if (authenticated) {
     return (
-      <div className="container">
-        <div className="row">
-          <div className="col-sm-6 col-sm-offset-3 text-center">
-            <div className="well text-center">
-              <h2>Click the button below to securely terminate your session</h2>
-            </div>
-            <button className="btn btn-warning btn-lg" onClick={handleLogout}>
-              Logout
-            </button>
-          </div>
+      <div className="auth-page">
+        <div className="auth-card">
+          <span className="tool-icon"><i className="fa-solid fa-right-from-bracket" aria-hidden="true" /></span>
+          <h1>Sign out</h1>
+          <p className="auth-lead">End your session on this device.</p>
+          <button className="btn btn-primary btn-block" onClick={handleLogout}>
+            Sign out
+          </button>
         </div>
       </div>
     )
   }
 
   return (
-    <div className="container">
-      <div className="row">
-        <div className="col-sm-6 col-sm-offset-3">
-          {error ? (
-            <div className="alert alert-danger">
-              <h2>
-                <span className="glyphicon glyphicon-warning-sign" />
-                &nbsp;Login failed
-              </h2>
-            </div>
-          ) : (
-            <div className="alert alert-info text-center">
-              <h2>Please sign in to use this feature</h2>
-            </div>
-          )}
+    <div className="auth-page">
+      <div className="auth-card">
+        <img className="auth-mark" src="/images/specscape-globe-logo-cropped.png" alt="" width={40} height={40} />
+        <h1>Sign in to SpecScape</h1>
+        <p className="auth-lead">Use your SpecScape account to access the research workspace.</p>
 
-          <div className="well">
-            <h2>Sign In</h2>
-            <form role="form" className="form" onSubmit={handleLogin}>
-              <div className="form-group">
-                <input
-                  type="text"
-                  className="form-control"
-                  placeholder="Username"
-                  id="username"
-                  name="username"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                />
-              </div>
-              <div className="form-group">
-                <input
-                  type="password"
-                  className="form-control"
-                  placeholder="Password"
-                  id="password"
-                  name="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-              </div>
-              <div className="form-group">
-                <button type="submit" className="btn btn-primary">
-                  Submit
-                </button>
-              </div>
-            </form>
+        {error ? (
+          <div className="alert alert-danger" role="alert">
+            <i className="fa-solid fa-triangle-exclamation" aria-hidden="true" /> Sign in failed. Check your username
+            and password.
           </div>
-        </div>
-      </div>
-      <div className="row">
-        <div className="col-sm-6 col-sm-offset-3">
-          <div className="list-group" style={{ marginTop: '1em' }}>
-            <Link to="/account/register" className="list-group-item">
-              No Account, yet? Sign up!
-            </Link>
-            <Link to="/account/recover" className="list-group-item">
-              Problems to log in?
-            </Link>
+        ) : null}
+
+        <form role="form" className="form" onSubmit={handleLogin}>
+          <div className="form-group">
+            <label htmlFor="username">Username</label>
+            <input
+              type="text"
+              className="form-control"
+              id="username"
+              name="username"
+              autoComplete="username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+            />
           </div>
-        </div>
+          <div className="form-group">
+            <div className="auth-label-row">
+              <label htmlFor="password">Password</label>
+              <Link to="/account/recover">Forgot password?</Link>
+            </div>
+            <input
+              type="password"
+              className="form-control"
+              id="password"
+              name="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </div>
+          <button type="submit" className="btn btn-primary btn-block">
+            Sign in
+          </button>
+        </form>
+
+        <p className="auth-foot">
+          New to SpecScape? <Link to="/account/register">Create an account</Link>
+        </p>
       </div>
     </div>
   )

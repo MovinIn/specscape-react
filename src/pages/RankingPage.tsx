@@ -1,4 +1,5 @@
 import { PageHeader } from '../components/PageHeader'
+import { Card, EmptyState, Metric, Pill } from '../components/Workspace'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '../api/client'
 import type { RankingEntry } from '../api/types'
@@ -79,98 +80,99 @@ export default function RankingPage() {
     return `${MONTH_NAMES[month] ?? '?'} ${year}`
   }
 
+  const mineRow = rows?.find((r) => r.uid === user?.username)
+  const avg =
+    rows && rows.length
+      ? rows.reduce((t, r) => t + (typeof r.availability === 'number' ? r.availability : 0), 0) / rows.length
+      : null
+
   return (
-    <div className="container">
-      <div className="row">
-        <div className="col-sm-12">
-          <PageHeader title="Sensor Ranking" lead="Compare sensor availability and contributions across the network." />
-
-          <div className="row">
-            <div className="col-sm-4 col-sm-offset-8">
-              <div className="btn-group" style={{ float: 'left' }}>
-                <button
-                  type="button"
-                  className={`btn btn-primary${mode === 'month' ? ' active' : ''}`}
-                  onClick={() => setMode('month')}
-                >
-                  Month
-                </button>
-                <button
-                  type="button"
-                  className={`btn btn-primary${mode === 'year' ? ' active' : ''}`}
-                  onClick={() => setMode('year')}
-                >
-                  Year
-                </button>
-              </div>
-              <p className="input-group">
-                <select
-                  className="form-control"
-                  value={selected ?? ''}
-                  onChange={(e) => setSelected(Number(e.target.value))}
-                >
-                  {options.map((v) => (
-                    <option key={v} value={v}>
-                      {labelFor(v)}
-                    </option>
-                  ))}
-                </select>
-                <span className="input-group-btn">
-                  <button type="button" className="btn btn-default" disabled>
-                    <i className="glyphicon glyphicon-calendar" />
-                  </button>
-                </span>
-              </p>
+    <div className="page">
+      <PageHeader
+        title="Sensor ranking"
+        lead="Sensors ranked by how much of the period they spent sensing. Your sensors are highlighted."
+        actions={
+          <>
+            <div className="ws-segmented" role="group" aria-label="Period">
+              <button type="button" aria-pressed={mode === 'month'} onClick={() => setMode('month')}>Month</button>
+              <button type="button" aria-pressed={mode === 'year'} onClick={() => setMode('year')}>Year</button>
             </div>
-          </div>
+            <select
+              className="form-control input-sm ranking-period"
+              aria-label={mode === 'month' ? 'Month' : 'Year'}
+              value={selected ?? ''}
+              onChange={(e) => setSelected(Number(e.target.value))}
+            >
+              {options.map((v) => (
+                <option key={v} value={v}>
+                  {labelFor(v)}
+                </option>
+              ))}
+            </select>
+          </>
+        }
+      />
 
-          {loading && (
-            <div className="text-center">
-              <h4>Loading...</h4>
-            </div>
-          )}
-
-          {!loading && rows !== null && rows.length === 0 && (
-            <div className="text-center">
-              <h5>No ranking data for the selected time.</h5>
-            </div>
-          )}
-
-          {!loading && rows !== null && rows.length > 0 && (
-            <table className="table table-striped">
-              <thead>
-                <tr>
-                  <th>Rank</th>
-                  <th>Sensor</th>
-                  <th>Username</th>
-                  <th>Sensing Time (percent)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => {
-                  const mine = r.uid === user?.username
-                  const top = r.rankAvailability === 1 && !mine
-                  return (
-                    <tr
-                      key={`${r.serial}-${r.rankAvailability}`}
-                      className={mine ? 'info' : top ? 'success' : undefined}
-                    >
-                      <td>{r.rankAvailability}</td>
-                      <td>{r.name}</td>
-                      <td>{r.uid}</td>
-                      <td>
-                        {typeof r.availability === 'number'
-                          ? r.availability.toFixed(2)
-                          : '—'}
-                        %
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          )}
+      <div className="ws-stack">
+        <div className="ws-metrics">
+          <Metric label="Ranked sensors" value={rows ? rows.length : '—'} icon="list-ol" />
+          <Metric label="Average sensing time" value={avg != null ? `${avg.toFixed(1)}%` : '—'} icon="signal" />
+          <Metric
+            label="Your best rank"
+            value={mineRow ? `#${mineRow.rankAvailability}` : '—'}
+            icon="trophy"
+            note={mineRow ? mineRow.name : 'None of your sensors are ranked'}
+          />
         </div>
+
+        <Card title={selected != null ? labelFor(selected) : 'Ranking'} description="Sensing time as a share of the period" icon="ranking-star" flush>
+          {loading ? (
+            <p className="muted" style={{ padding: 20, margin: 0 }}>Loading…</p>
+          ) : rows !== null && rows.length === 0 ? (
+            <EmptyState icon="ranking-star" title="No ranking data for this period" description="Pick another month or year." />
+          ) : rows !== null ? (
+            <div className="ws-table-wrap">
+              <table className="table ranking-table">
+                <thead>
+                  <tr>
+                    <th>Rank</th>
+                    <th>Sensor</th>
+                    <th>Operator</th>
+                    <th>Sensing time</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r) => {
+                    const mine = r.uid === user?.username
+                    const pct = typeof r.availability === 'number' ? r.availability : null
+                    return (
+                      <tr key={`${r.serial}-${r.rankAvailability}`} className={mine ? 'active' : undefined}>
+                        <td>
+                          <span className={`ranking-rank${(r.rankAvailability ?? 99) <= 3 ? ` is-top is-${r.rankAvailability}` : ''}`}>
+                            {r.rankAvailability}
+                          </span>
+                        </td>
+                        <td>
+                          <strong className="user-name">{r.name}</strong>
+                          {mine && <> <Pill tone="blue">Yours</Pill></>}
+                        </td>
+                        <td className="ws-secondary">{r.uid}</td>
+                        <td>
+                          <div className="ranking-meter">
+                            <span className="ranking-bar" aria-hidden="true">
+                              <span style={{ width: `${Math.min(100, Math.max(0, pct ?? 0))}%` }} />
+                            </span>
+                            <span className="ranking-value">{pct != null ? `${pct.toFixed(2)}%` : '—'}</span>
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+        </Card>
       </div>
     </div>
   )

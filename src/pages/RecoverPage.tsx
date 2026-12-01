@@ -1,3 +1,4 @@
+import { PageHeader } from '../components/PageHeader'
 import { useState, type FormEvent } from 'react'
 import { useParams } from 'react-router-dom'
 import { api } from '../api/client'
@@ -119,12 +120,10 @@ export default function RecoverPage() {
   }
 
   return (
-    <div className="container">
+    <div className="page content-page">
       <div className="row">
         <div className="col-sm-12">
-          <div className="page-header">
-            <h2>Account Recovery</h2>
-          </div>
+          <PageHeader title={"Account recovery"} />
 
           {loading ? <div className="text-center">Processing request...</div> : null}
 

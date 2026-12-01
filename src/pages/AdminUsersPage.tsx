@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { api } from '../api/client'
 import type { AdminUser } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
+import { PageHeader } from '../components/PageHeader'
+import { Card, EmptyState, Metric, Pill } from '../components/Workspace'
 
 // View of GET /user/list, with per-row delete via DELETE /user/{uid}. No role
 // column: the `admin` field this endpoint returns is not populated (false even
@@ -95,116 +97,103 @@ export default function AdminUsersPage() {
   const inactiveCount = users.filter((u) => !u.enabled).length
 
   return (
-    <div className="container">
-      <div className="row">
-        <div className="col-sm-12">
-          <div className="page-header">
-            <h2>Users</h2>
-          </div>
+    <div className="page-wide">
+      <PageHeader
+        title="Users"
+        lead="Everyone with a SpecScape account. Inactive accounts have not confirmed their email address."
+      />
 
-          {error ? <div className="alert alert-danger">{error}</div> : null}
+      {error ? <div className="alert alert-danger">{error}</div> : null}
 
-          <div className="row" style={{ marginBottom: 15 }}>
-            <div className="col-sm-5">
-              <div className="input-group input-group-sm">
-                <span className="input-group-addon">
-                  <span className="glyphicon glyphicon-search" />
-                </span>
+      <div className="ws-stack">
+        <div className="ws-metrics">
+          <Metric label="Accounts" value={loading ? '—' : users.length} icon="users" />
+          <Metric label="Active" value={loading ? '—' : users.length - inactiveCount} icon="user-check" />
+          <Metric label="Inactive" value={loading ? '—' : inactiveCount} icon="user-clock" />
+        </div>
+
+        <Card
+          title="All accounts"
+          description={loading ? 'Loading…' : `${shown.length} of ${users.length} shown`}
+          icon="address-book"
+          flush
+          actions={
+            <div className="ws-toolbar">
+              <label className="ws-check">
+                <input
+                  type="checkbox"
+                  checked={inactiveOnly}
+                  onChange={(e) => setInactiveOnly(e.target.checked)}
+                />
+                Inactive only
+              </label>
+              <label className="ws-search">
+                <span className="sr-only">Search users</span>
+                <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
                 <input
                   type="search"
-                  className="form-control"
+                  className="form-control input-sm"
                   placeholder="Search name, username or email"
-                  aria-label="Search users"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
-              </div>
+              </label>
             </div>
-            <div className="col-sm-4">
-              <div className="checkbox" style={{ margin: '5px 0 0' }}>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={inactiveOnly}
-                    onChange={(e) => setInactiveOnly(e.target.checked)}
-                  />{' '}
-                  Inactive accounts only ({inactiveCount})
-                </label>
-              </div>
-            </div>
-            <div className="col-sm-3 text-right text-muted" style={{ paddingTop: 5 }}>
-              {loading ? 'Loading…' : `${shown.length} of ${users.length} users`}
-            </div>
-          </div>
-
-          <table className="table table-striped table-condensed" width="100%">
-            <thead>
-              <tr>
-                {COLUMNS.map((c) => (
-                  <th
-                    key={c.key}
-                    aria-sort={sortKey === c.key ? (sortAsc ? 'ascending' : 'descending') : 'none'}
-                  >
-                    <button
-                      type="button"
-                      className="btn btn-link"
-                      style={{ padding: 0, fontWeight: 'bold' }}
-                      onClick={() => sortBy(c.key)}
-                    >
-                      {c.label}
-                      {sortKey === c.key ? (
-                        <>
-                          {' '}
-                          <span
-                            className={`glyphicon glyphicon-triangle-${sortAsc ? 'top' : 'bottom'}`}
+          }
+        >
+          {!loading && shown.length === 0 ? (
+            <EmptyState icon="user-slash" title="No users match" description="Try a different search or clear the inactive filter." />
+          ) : (
+            <div className="ws-table-wrap">
+              <table className="table table-hover">
+                <thead>
+                  <tr>
+                    {COLUMNS.map((c) => (
+                      <th
+                        key={c.key}
+                        aria-sort={sortKey === c.key ? (sortAsc ? 'ascending' : 'descending') : 'none'}
+                      >
+                        <button type="button" className={`ws-sort${sortKey === c.key ? ' is-sorted' : ''}`} onClick={() => sortBy(c.key)}>
+                          {c.label}
+                          <i
+                            className={`fa-solid fa-${sortKey === c.key ? (sortAsc ? 'arrow-up' : 'arrow-down') : 'sort'}`}
                             aria-hidden="true"
                           />
-                        </>
-                      ) : null}
-                    </button>
-                  </th>
-                ))}
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {!loading && shown.length === 0 ? (
-                <tr>
-                  <td colSpan={COLUMNS.length + 1} className="text-center">
-                    No items
-                  </td>
-                </tr>
-              ) : null}
-              {shown.map((u) => (
-                <tr key={u.uid}>
-                  <td>{u.fullName}</td>
-                  <td>{u.uid}</td>
-                  <td>{u.mail}</td>
-                  <td>{u.organization}</td>
-                  <td>
-                    {u.enabled ? (
-                      <span className="label label-success">Active</span>
-                    ) : (
-                      <span className="label label-default">Inactive</span>
-                    )}
-                  </td>
-                  <td className="text-right">
-                    <button
-                      type="button"
-                      className="btn btn-danger btn-xs"
-                      disabled={deleting !== null || u.uid === me?.username}
-                      title={u.uid === me?.username ? 'You cannot delete your own account' : undefined}
-                      onClick={() => deleteUser(u)}
-                    >
-                      <span className="glyphicon glyphicon-trash" aria-hidden="true" />{' '}
-                      {deleting === u.uid ? 'Deleting…' : 'Delete'}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                        </button>
+                      </th>
+                    ))}
+                    <th><span className="sr-only">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((u) => (
+                    <tr key={u.uid}>
+                      <td><strong className="user-name">{u.fullName}</strong></td>
+                      <td className="ws-mono">{u.uid}</td>
+                      <td className="ws-secondary">{u.mail}</td>
+                      <td>{u.organization ?? <span className="ws-secondary">—</span>}</td>
+                      <td>
+                        {u.enabled ? <Pill tone="green">Active</Pill> : <Pill tone="grey">Inactive</Pill>}
+                      </td>
+                      <td className="text-right">
+                        <button
+                          type="button"
+                          className="btn btn-danger-soft btn-xs"
+                          disabled={deleting !== null || u.uid === me?.username}
+                          title={u.uid === me?.username ? 'You cannot delete your own account' : `Delete ${u.uid}`}
+                          onClick={() => deleteUser(u)}
+                        >
+                          <i className="fa-solid fa-trash-can" aria-hidden="true" />{' '}
+                          {deleting === u.uid ? 'Deleting…' : 'Delete'}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
       </div>
     </div>
   )

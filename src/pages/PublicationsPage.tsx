@@ -1,3 +1,4 @@
+import { PageHeader } from '../components/PageHeader'
 type Pub = {
   title: string
   authors: string
@@ -160,12 +161,10 @@ function PublicationEntry({ pub }: { pub: Pub }) {
 
 export default function PublicationsPage() {
   return (
-    <div className="container">
+    <div className="page content-page">
       <div className="row">
         <div className="col-sm-12">
-          <div className="page-header">
-            <h2>Publications</h2>
-          </div>
+          <PageHeader title={"Publications"} />
 
           <p>
             An extensive description of the ElectroSense project, its

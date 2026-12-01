@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { api } from '../api/client'
 import { HcChart } from '../components/HcChart'
+import { PageHeader } from '../components/PageHeader'
+import { Card, Metric } from '../components/Workspace'
 
 // Port of sensor-donation/statistics (statistics.html / statistics.js), route
 // /sensor-application-statistics. moment.js (default "en" locale) is replaced by
@@ -144,7 +146,6 @@ function applicationCharts(d: Application[], selectedMonthId: string | undefined
     yAxis: { title: { text: 'Number of requests' } },
     series: statusByType,
   }
-  console.log('seriesssss', requestStatusByTypeDistribution.series)
 
   return { requestsLastMonth, requestStatusDistribution, requestStatusByTypeDistribution }
 }
@@ -168,7 +169,6 @@ function monthlyCharts(stats: MonthlyStats) {
     yAxis: { title: { text: 'Created Applications' } },
     series,
   }
-  console.log('catssssss', (requestsEachMonthByDevice.xAxis as { categories: unknown }).categories)
 
   const typeNames = { created: 'Created', deleted: 'Deleted', shipped: 'Shipped' } as const
   const series2 = (Object.keys(typeNames) as (keyof typeof typeNames)[]).map((typeName) => ({
@@ -250,82 +250,61 @@ export default function SponsoringStatsPage() {
     setAppCharts(applicationCharts(apps, monthToId[display]))
   }
 
+  const pending = apps.filter((a) => !a.deleted && !a.shipped).length
+  const shipped = apps.filter((a) => a.shipped).length
+  const deleted = apps.filter((a) => a.deleted).length
+
+  /** The card header carries the title, so the chart drops its own and fills the frame. */
+  const framed = (opts: ChartOptions | null | undefined) =>
+    opts ? { ...opts, title: { text: null }, chart: { ...(opts.chart as object), height: null } } : null
+
+  const chartCard = (title: string, description: string, opts: ChartOptions | null | undefined, actions?: ReactNode) => (
+    <Card title={title} description={description} actions={actions}>
+      <div className="ws-chart">
+        <HcChart options={framed(opts)} />
+      </div>
+    </Card>
+  )
+
   return (
-    <div className="container-fluid">
-      <div className="row">
-        <div className="col-xs-12">
-          <h1>Statistics</h1>
+    <div className="page-wide">
+      <PageHeader
+        title="Sponsoring statistics"
+        lead="How sensor kit requests move from submission to shipping."
+      />
+      <div className="ws-stack">
+        <div className="ws-metrics">
+          <Metric label="Total requests" value={apps.length} icon="inbox" />
+          <Metric label="Pending" value={pending} icon="hourglass-half" note={apps.length ? `${Math.round((pending / apps.length) * 100)}% of all requests` : undefined} />
+          <Metric label="Shipped" value={shipped} icon="truck-fast" />
+          <Metric label="Deleted" value={deleted} icon="trash-can" />
         </div>
 
-        <div className="col-sm-6 col-lg-6">
-          <div className="panel panel-default">
-            <div className="panel-body">
-              <div>
-                <HcChart options={appCharts?.requestStatusDistribution ?? null} />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="col-sm-6 col-lg-6">
-          <div className="panel panel-default">
-            <div className="panel-body">
-              <div>
-                <HcChart options={appCharts?.requestStatusByTypeDistribution ?? null} />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="col-sm-12 col-lg-6">
-          <div className="panel panel-default">
-            <div className="panel-body" style={{ position: 'relative' }}>
-              {selectedMonth ? (
-                <div style={{ position: 'absolute', top: 10, left: 10, zIndex: 1 }}>
-                  <select value={selectedMonth} onChange={(e) => selectMonth(e.target.value)}>
-                    {dropdownMonths.map((item) => (
-                      <option key={item} value={item}>
-                        {item}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              ) : null}
-              <div>
-                <HcChart options={appCharts?.requestsLastMonth ?? null} />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="col-sm-12 col-lg-6">
-          <div className="panel panel-default">
-            <div className="panel-body">
-              <div>
-                <HcChart options={statCharts?.requestsEachMonthByType ?? null} />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="col-sm-12 col-lg-6">
-          <div className="panel panel-default">
-            <div className="panel-body">
-              <div>
-                <HcChart options={statCharts?.requestHardwareTypeDistribution ?? null} />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="col-sm-12 col-lg-6">
-          <div className="panel panel-default">
-            <div className="panel-body">
-              <div>
-                <HcChart options={statCharts?.requestsEachMonthByDevice ?? null} />
-              </div>
-            </div>
-          </div>
+        <div className="ws-grid">
+          {chartCard('Request status', 'Current share of pending, deleted and shipped requests', appCharts?.requestStatusDistribution)}
+          {chartCard('Status by hardware type', 'Current requests split by kit', appCharts?.requestStatusByTypeDistribution)}
+          {chartCard(
+            'Daily events',
+            'Requests created, deleted and shipped each day',
+            appCharts?.requestsLastMonth,
+            selectedMonth ? (
+              <select
+                className="form-control input-sm"
+                aria-label="Month"
+                value={selectedMonth}
+                onChange={(e) => selectMonth(e.target.value)}
+              >
+                {dropdownMonths.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+            ) : undefined,
+          )}
+          {chartCard('Monthly events', 'Created, deleted and shipped requests per month', statCharts?.requestsEachMonthByType)}
+          {chartCard('Requested hardware', 'All-time share of each kit', statCharts?.requestHardwareTypeDistribution)}
+          {chartCard('Monthly requests by hardware', 'Created requests per month, by kit', statCharts?.requestsEachMonthByDevice)}
         </div>
       </div>
     </div>

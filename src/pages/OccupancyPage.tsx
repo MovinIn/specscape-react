@@ -1,8 +1,14 @@
 import { PageHeader } from '../components/PageHeader'
+import { SERIES_COLORS } from '../components/chartColors'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api/client'
 import type { Sensor } from '../api/types'
 import { formatHz } from '../lib/spectrum'
+
+const CANVAS_FONT = "Inter, -apple-system, 'Segoe UI', sans-serif"
+/** Series colours: categorical slots 1 and 2 (see chartTheme.ts). */
+const OCC_COLOR = SERIES_COLORS[0]
+const AVG_COLOR = SERIES_COLORS[1]
 
 type Point = { x: number; y: number }
 
@@ -67,9 +73,9 @@ function drawChart(
   const plotW = cssW - padL - padR
   const plotH = cssH - padT - padB
 
-  ctx.strokeStyle = '#ccc'
-  ctx.fillStyle = '#000'
-  ctx.font = '10px Verdana'
+  ctx.strokeStyle = '#e6ecf1'
+  ctx.fillStyle = '#697a8a'
+  ctx.font = `11px ${CANVAS_FONT}`
   ctx.lineWidth = 1
   for (let i = 0; i <= 5; i++) {
     const pct = i * 20
@@ -82,8 +88,8 @@ function drawChart(
   }
 
   if (!fco.length) {
-    ctx.fillStyle = '#888'
-    ctx.font = '14px Verdana'
+    ctx.fillStyle = '#697a8a'
+    ctx.font = `13px ${CANVAS_FONT}`
     ctx.fillText('No data for the selected range', padL + 10, padT + plotH / 2)
     return
   }
@@ -107,12 +113,12 @@ function drawChart(
     ctx!.stroke()
   }
 
-  drawSeries(fco, '#7cb5ec', 1.5)
-  drawSeries(mavg, '#434348', 2.5)
+  drawSeries(fco, OCC_COLOR, 1.5)
+  drawSeries(mavg, AVG_COLOR, 2)
 
   // x-axis time labels (HH:MM), a handful evenly spaced
-  ctx.fillStyle = '#000'
-  ctx.font = '10px Verdana'
+  ctx.fillStyle = '#697a8a'
+  ctx.font = `11px ${CANVAS_FONT}`
   ctx.textAlign = 'center'
   const labelCount = Math.min(6, fco.length)
   for (let i = 0; i < labelCount; i++) {
@@ -228,185 +234,156 @@ export default function OccupancyPage() {
   }
 
   return (
-    <div className="container-fluid research-workbench">
-      <PageHeader title="Channel Occupancy" lead="Measure frequency channel utilization over time and compare occupancy trends." />
+    <div className="page-full occupancy-page">
+      <PageHeader
+        title="Channel occupancy"
+        lead="How often a channel is busy over a day. A channel counts as occupied while its power is above the threshold, averaged over each integration interval."
+      />
 
-      <div className="row">
-        <div style={{ position: 'relative' }} className="col-sm-12">
-          <canvas
-            ref={canvasRef}
-            style={{ width: '100%', minHeight: 350, paddingLeft: 75 }}
-          />
-          <div
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: '50%',
-              transform: 'translateX(-50%)',
-              fontWeight: 'bold',
-            }}
-          >
-            Channel Occupancy
-          </div>
-          {isLoading ? (
-            <div
-              className="text-center"
-              style={{
-                position: 'absolute',
-                top: '45%',
-                left: 0,
-                width: '100%',
-              }}
-            >
-              Loading…
+      <div className="ws-stack">
+        <section className="ws-card specmon-controls" aria-label="Occupancy settings">
+          <form className="specmon-controls-row" onSubmit={(e) => { e.preventDefault(); void loadData() }}>
+            <div className="ws-field specmon-sensor-field">
+              <label className="ws-field-label" htmlFor="occ-sensor-name">Sensor</label>
+              <input
+                id="occ-sensor-name"
+                className="form-control input-sm"
+                list="occ-sensor-list"
+                value={sensorName}
+                placeholder={sensorSerial}
+                onChange={(e) => {
+                  setSensorName(e.target.value)
+                  const match = sensors.find((s) => s.name === e.target.value)
+                  if (match?.serial != null) setSensorSerial(String(match.serial))
+                }}
+              />
+              <datalist id="occ-sensor-list">
+                {sensors
+                  .filter((s) => s.name)
+                  .map((s) => (
+                    <option key={String(s.serial ?? s.name)} value={s.name} />
+                  ))}
+              </datalist>
             </div>
-          ) : null}
-        </div>
-      </div>
+            <div className="ws-field">
+              <label className="ws-field-label" htmlFor="occ-date">Date</label>
+              <input
+                id="occ-date"
+                type="date"
+                className="form-control input-sm"
+                value={new Date(startTime).toISOString().slice(0, 10)}
+                onChange={(e) => {
+                  if (!e.target.value) return
+                  const next = new Date(e.target.value).getTime()
+                  if (Number.isFinite(next)) setStartTime(next)
+                }}
+              />
+            </div>
+            <div className="ws-field">
+              <label className="ws-field-label" htmlFor="occ-center">Center frequency (MHz)</label>
+              <input
+                id="occ-center"
+                type="number"
+                className="form-control input-sm occ-num"
+                value={centerFreq / 1_000_000}
+                disabled={isLoading}
+                onChange={(e) =>
+                  setCenterFreq((Number(e.target.value) || 0) * 1_000_000)
+                }
+              />
+            </div>
+            <div className="ws-field">
+              <label className="ws-field-label" htmlFor="occ-bw">Bandwidth (MHz)</label>
+              <input
+                id="occ-bw"
+                type="number"
+                className="form-control input-sm occ-num"
+                value={chanWidth / 1_000_000}
+                disabled={isLoading}
+                onChange={(e) =>
+                  setChanWidth((Number(e.target.value) || 0) * 1_000_000)
+                }
+              />
+            </div>
+            <div className="ws-spacer" />
+            <button className="btn btn-primary btn-sm" type="submit" disabled={isLoading}>
+              <i className="fa-solid fa-rotate-right" aria-hidden="true" /> Reload
+            </button>
+          </form>
+          <div className="specmon-controls-row occ-ranges">
+            <div className="ws-field occ-range">
+              <label className="ws-field-label" htmlFor="occ-threshold">
+                Occupancy threshold <span className="occ-range-value">{threshold} dB</span>
+              </label>
+              <input
+                id="occ-threshold"
+                type="range"
+                min={0}
+                max={70}
+                value={threshold}
+                disabled={isLoading}
+                onChange={(e) => setThreshold(Number(e.target.value))}
+              />
+            </div>
+            <div className="ws-field occ-range">
+              <label className="ws-field-label" htmlFor="occ-interval">
+                Integration interval <span className="occ-range-value">{interval} min</span>
+              </label>
+              <input
+                id="occ-interval"
+                type="range"
+                min={1}
+                max={60}
+                value={interval}
+                disabled={isLoading}
+                onChange={(e) => setIntervalMin(Number(e.target.value))}
+              />
+            </div>
+          </div>
+        </section>
 
-      <hr />
-
-      <div className="row es-sbar">
-        <form className="form form-inline" style={{ display: 'inline-block' }}>
-          <label htmlFor="occ-sensor-name">Sensor Name</label>{' '}
-          <div className="input-group input-group-sm">
-            <input
-              id="occ-sensor-name"
-              className="form-control input-sm"
-              list="occ-sensor-list"
-              value={sensorName}
-              placeholder={sensorSerial}
-              onChange={(e) => {
-                setSensorName(e.target.value)
-                const match = sensors.find((s) => s.name === e.target.value)
-                if (match?.serial != null) setSensorSerial(String(match.serial))
-              }}
+        <section className="ws-card" aria-label="Channel occupancy chart">
+          <header className="ws-card-header">
+            <div className="ws-card-title">
+              <div>
+                <h2>Occupancy over time</h2>
+                <p>
+                  Channel {formatHz(centerFreq - chanWidth / 2)} – {formatHz(centerFreq + chanWidth / 2)}
+                </p>
+                <ul className="ws-legend">
+                  <li><span style={{ background: OCC_COLOR }} aria-hidden="true" />Occupancy</li>
+                  <li><span className="is-thick" style={{ background: AVG_COLOR }} aria-hidden="true" />Moving average</li>
+                </ul>
+              </div>
+            </div>
+            {retrievalTime != null ? (
+              <div className="ws-toolbar">
+                <dl className="specmon-readout">
+                  <div><dt>Retrieval</dt><dd>{retrievalTime} ms</dd></div>
+                </dl>
+                <button
+                  type="button"
+                  className="btn btn-default btn-sm"
+                  onClick={() => loadFreqRange(centerFreq - chanWidth / 2, centerFreq + chanWidth / 2)}
+                >
+                  Reload range
+                </button>
+              </div>
+            ) : null}
+          </header>
+          <div className="ws-card-body occ-chart">
+            <canvas
+              ref={canvasRef}
+              style={{ width: '100%', minHeight: 350, paddingLeft: 75 }}
             />
-            <datalist id="occ-sensor-list">
-              {sensors
-                .filter((s) => s.name)
-                .map((s) => (
-                  <option key={String(s.serial ?? s.name)} value={s.name} />
-                ))}
-            </datalist>
-          </div>{' '}
-          |{' '}
-          <label htmlFor="occ-date">Date</label>{' '}
-          <input
-            id="occ-date"
-            type="date"
-            className="form-control input-sm"
-            style={{ display: 'inline-block', width: 'auto' }}
-            value={new Date(startTime).toISOString().slice(0, 10)}
-            onChange={(e) => {
-              if (!e.target.value) return
-              const next = new Date(e.target.value).getTime()
-              if (Number.isFinite(next)) setStartTime(next)
-            }}
-          />
-        </form>
+            {isLoading ? (
+              <div className="occ-loading" role="status">
+                <i className="fa-solid fa-circle-notch fa-spin" aria-hidden="true" /> Loading…
+              </div>
+            ) : null}
+          </div>
+        </section>
       </div>
-
-      <p>
-        Select a center frequency and bandwidth. Click reload to get data. You
-        can adjust the occupancy threshold for which the channel is assumed to
-        be occupied. Furthermore, choose the integration interval that defines
-        the aggregation time.
-      </p>
-
-      <div className="row">
-        <div className="col-sm-2 col-md-2 col-lg-2">Center Frequency</div>
-        <div className="col-sm-4 col-md-4 col-lg-3 text-center">
-          <form className="form form-inline">
-            <input
-              type="number"
-              className="form-control input-sm"
-              style={{ width: 100 }}
-              value={centerFreq / 1_000_000}
-              disabled={isLoading}
-              onChange={(e) =>
-                setCenterFreq((Number(e.target.value) || 0) * 1_000_000)
-              }
-            />{' '}
-            MHz
-          </form>
-        </div>
-
-        <div className="col-sm-2 col-md-2 col-lg-2">Channel Bandwidth</div>
-        <div className="col-sm-4 col-md-4 col-lg-3 text-center">
-          <form className="form form-inline">
-            <input
-              type="number"
-              className="form-control input-sm"
-              style={{ width: 100 }}
-              value={chanWidth / 1_000_000}
-              disabled={isLoading}
-              onChange={(e) =>
-                setChanWidth((Number(e.target.value) || 0) * 1_000_000)
-              }
-            />{' '}
-            MHz
-          </form>
-        </div>
-
-        <div className="col-sm-2 col-md-2 col-lg-2 col-lg-offset-0">
-          <button
-            className="btn btn-success btn-sm"
-            type="button"
-            onClick={() => void loadData()}
-            disabled={isLoading}
-          >
-            Reload
-          </button>
-        </div>
-      </div>
-
-      <div className="row" style={{ marginTop: '1em' }}>
-        <div className="col-sm-2" style={{ paddingTop: 8 }}>
-          Occupancy Threshold {threshold}dB
-        </div>
-        <div className="col-sm-4">
-          <input
-            type="range"
-            min={0}
-            max={70}
-            value={threshold}
-            disabled={isLoading}
-            onChange={(e) => setThreshold(Number(e.target.value))}
-            style={{ width: '100%' }}
-          />
-        </div>
-        <div className="col-sm-2" style={{ paddingTop: 8 }}>
-          Integration Interval {interval}min
-        </div>
-        <div className="col-sm-4">
-          <input
-            type="range"
-            min={1}
-            max={60}
-            value={interval}
-            disabled={isLoading}
-            onChange={(e) => setIntervalMin(Number(e.target.value))}
-            style={{ width: '100%' }}
-          />
-        </div>
-      </div>
-
-      {retrievalTime != null ? (
-        <p className="text-muted" style={{ marginTop: '1em' }}>
-          Retrieval time: {retrievalTime}ms · Channel: [
-          {formatHz(centerFreq - chanWidth / 2)}, {formatHz(centerFreq + chanWidth / 2)}]
-          {' · '}
-          <button
-            type="button"
-            className="btn btn-link btn-xs"
-            style={{ padding: 0 }}
-            onClick={() => loadFreqRange(centerFreq - chanWidth / 2, centerFreq + chanWidth / 2)}
-          >
-            reload range
-          </button>
-        </p>
-      ) : null}
     </div>
   )
 }

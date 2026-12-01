@@ -1,14 +1,13 @@
+import { PageHeader } from '../components/PageHeader'
 import { Link } from 'react-router-dom'
 import { AccordionPanel } from '../components/AccordionPanel'
 
 export default function FaqPage() {
   return (
-    <div className="container">
+    <div className="page content-page">
       <div className="row">
         <div className="col-sm-12">
-          <div className="page-header">
-            <h2>Frequently Asked Questions</h2>
-          </div>
+          <PageHeader title={"Help & FAQ"} />
 
           <p className="text-justify">
             On this page you will find a list with common questions and

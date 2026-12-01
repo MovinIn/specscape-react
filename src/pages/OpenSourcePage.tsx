@@ -1,11 +1,10 @@
+import { PageHeader } from '../components/PageHeader'
 export default function OpenSourcePage() {
   return (
-    <div className="container">
+    <div className="page content-page">
       <div className="row">
         <div className="col-sm-12">
-          <div className="page-header">
-            <h2>Open Source Software &amp; Hardware</h2>
-          </div>
+          <PageHeader title={"Open source software & hardware"} />
 
           <ul>
             <li>

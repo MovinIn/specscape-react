@@ -68,10 +68,10 @@ export function LiveWaterfall(props: Props) {
     ctx.fillRect(0, 0, s.width, 100)
     const spacer = 5
     const fontSize = 11
-    ctx.font = `${fontSize}px monospace`
+    ctx.font = `${fontSize}px Inter, -apple-system, "Segoe UI", sans-serif`
     ctx.strokeStyle = 'rgba(0, 0, 0)'
     ctx.lineWidth = 1
-    ctx.fillStyle = '#000000'
+    ctx.fillStyle = '#4b5d6e'
 
     let lastX: number | null = null
     for (let i = 0; i < s.width; i++) {
@@ -185,9 +185,9 @@ export function LiveWaterfall(props: Props) {
     ctx.fillStyle = '#ffffff'
     ctx.fillRect(0, 0, legendWidth, legendHeight)
     const textX = 35
-    ctx.font = '12px Verdana, sans-serif'
+    ctx.font = '12px Inter, -apple-system, "Segoe UI", sans-serif'
     ctx.textBaseline = 'alphabetic'
-    ctx.fillStyle = '#000000'
+    ctx.fillStyle = '#4b5d6e'
     const ascent = 10
     const LABEL_GAP = 15 // minimum baseline distance between two labels
     const topY = ascent
@@ -204,14 +204,14 @@ export function LiveWaterfall(props: Props) {
     for (let i = 0; i < legendHeight; i += rowH) {
       const v = 0 - (50 / legendHeight) * i
       if (v < valMax && !upperDrawn && valMax < 0) {
-        ctx.fillStyle = '#000000'
+        ctx.fillStyle = '#4b5d6e'
         // keep clear of the 0 dB/Hz label
         upperY = Math.max(topY + LABEL_GAP, i + ascent / 2)
         ctx.fillText(`${valMax} dB`, textX, upperY)
         upperDrawn = true
         upper = i / legendHeight
       } else if (v < valQ1 && !lowerDrawn) {
-        ctx.fillStyle = '#000000'
+        ctx.fillStyle = '#4b5d6e'
         // keep clear of the -50 dB/Hz label and the upper threshold label
         const lowerY = Math.max(upperY + LABEL_GAP, Math.min(bottomY - LABEL_GAP, i + ascent / 2))
         ctx.fillText(`${valQ1} dB`, textX, lowerY)

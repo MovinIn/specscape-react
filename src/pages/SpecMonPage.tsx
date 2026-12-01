@@ -86,6 +86,9 @@ const DEFAULT_MAP_CENTER: [number, number] = [47.3769, 8.5417]
 
 type SpecMonView = 'time' | 'map'
 
+/** Live mode refresh interval. */
+const LIVE_POLL_MS = 30_000
+
 export default function SpecMonPage() {
   const { user, isAdmin } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -257,14 +260,14 @@ export default function SpecMonPage() {
     [sensor.serial, startTime, startFreq, maxFreq, freqRes, timeRes, aggFun, matrix],
   )
 
-  // Live mode: reload every 5s, tracking the last hour.
+  // Live mode: reload every 30s, tracking the last hour.
   useEffect(() => {
     if (!liveMode) return
     const id = window.setInterval(() => {
       if (!loading) {
         void load({ startTime: new Date(Date.now() - (3600_000 - 120_000)) })
       }
-    }, 5000)
+    }, LIVE_POLL_MS)
     return () => window.clearInterval(id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveMode, loading])
@@ -397,12 +400,13 @@ export default function SpecMonPage() {
     onZoom(newStart, newMax)
   }
 
+  /** How far one frequency step pans: three quarters of the visible span. */
+  const freqStep = 0.75 * (matrix?.[0]?.length ?? 0) * freqRes
+
   function freqShift(direction: 1 | -1) {
     const cols = matrix?.[0]?.length ?? 0
     if (!cols) return
-    const currentMax = startFreq + cols * freqRes
-    const delta = currentMax - startFreq
-    const newStart = startFreq + direction * 0.75 * delta
+    const newStart = startFreq + direction * freqStep
     const newMax = newStart + cols * freqRes
     onZoom(newStart, newMax)
   }
@@ -452,7 +456,6 @@ export default function SpecMonPage() {
     return (
       <div className="page-full specmon-page">
         <PageHeader
-          eyebrow="Workspace"
           title="Spatial view"
           lead="Aggregate spectrum measurements from geo-tagged sensors on an H3 grid."
           actions={viewToggle}
@@ -469,16 +472,16 @@ export default function SpecMonPage() {
     )
   }
 
-  const navButton = (title: string, icon: string, onClick: () => void, disabled = false) => (
-    <button type="button" className="ws-icon-btn" title={title} aria-label={title} disabled={disabled} onClick={onClick}>
-      <i className={`fa-solid fa-${icon}`} aria-hidden="true" />
+  const stepButton = (label: string, title: string, onClick: () => void, disabled = false, icon?: string) => (
+    <button type="button" className="btn btn-default btn-sm" title={title} disabled={disabled} onClick={onClick}>
+      {icon && <i className={`fa-solid fa-${icon}`} aria-hidden="true" />}
+      {label}
     </button>
   )
 
   return (
     <div className="page-full specmon-page">
       <PageHeader
-        eyebrow="Workspace"
         title="Spectrum Monitor"
         lead="Explore live and historical spectrum measurements as a waterfall, with the spectrum at any minute below."
         actions={viewToggle}
@@ -577,6 +580,7 @@ export default function SpecMonPage() {
                 type="button"
                 className={`btn btn-sm ${liveMode ? 'btn-danger' : 'btn-primary'}`}
                 aria-pressed={liveMode}
+                title={`Follow the last hour, refreshing every ${LIVE_POLL_MS / 1000} seconds`}
                 onClick={() => setLiveMode((v) => !v)}
               >
                 <i className={`fa-solid fa-${liveMode ? 'stop' : 'play'}`} aria-hidden="true" /> {liveMode ? 'Stop live' : 'Go live'}
@@ -585,15 +589,36 @@ export default function SpecMonPage() {
           </form>
 
           <div className="specmon-controls-row specmon-nav">
-            <div className="specmon-nav-group" role="group" aria-label="Zoom">
-              {navButton('Zoom out', 'magnifying-glass-minus', onZoomOut, !showZoomOut)}
-              {navButton('Zoom in', 'magnifying-glass-plus', onZoomIn, !canZoomIn())}
+            <div className="specmon-step">
+              <span className="ws-field-label" id="specmon-zoom-label">Zoom</span>
+              <div className="specmon-step-group" role="group" aria-labelledby="specmon-zoom-label">
+                {stepButton('Out', 'Zoom out', onZoomOut, !showZoomOut, 'magnifying-glass-minus')}
+                {stepButton('In', 'Zoom in', onZoomIn, !canZoomIn(), 'magnifying-glass-plus')}
+              </div>
             </div>
-            <div className="specmon-nav-group" role="group" aria-label="Pan">
-              {navButton('Lower frequencies', 'arrow-left', () => freqShift(-1), !showZoomOut)}
-              {navButton('One hour earlier', 'arrow-down', () => load({ startTime: new Date(startTime.getTime() - 3600_000) }))}
-              {navButton('One hour later', 'arrow-up', () => load({ startTime: new Date(startTime.getTime() + 3600_000) }))}
-              {navButton('Higher frequencies', 'arrow-right', () => freqShift(1), !showZoomOut)}
+            <div className="specmon-step">
+              <span className="ws-field-label" id="specmon-time-label">Time</span>
+              <div className="specmon-step-group" role="group" aria-labelledby="specmon-time-label">
+                {stepButton('−1 h', 'One hour earlier', () => load({ startTime: new Date(startTime.getTime() - 3600_000) }))}
+                {stepButton('+1 h', 'One hour later', () => load({ startTime: new Date(startTime.getTime() + 3600_000) }))}
+              </div>
+            </div>
+            <div className="specmon-step">
+              <span className="ws-field-label" id="specmon-freq-label">Frequency</span>
+              <div className="specmon-step-group" role="group" aria-labelledby="specmon-freq-label">
+                {stepButton(
+                  freqStep > 0 && showZoomOut ? `−${formatHz(freqStep)}` : '−',
+                  'Pan to lower frequencies',
+                  () => freqShift(-1),
+                  !showZoomOut,
+                )}
+                {stepButton(
+                  freqStep > 0 && showZoomOut ? `+${formatHz(freqStep)}` : '+',
+                  'Pan to higher frequencies',
+                  () => freqShift(1),
+                  !showZoomOut,
+                )}
+              </div>
             </div>
             <button type="button" className="btn btn-default btn-sm" onClick={resetPlot}>
               <i className="fa-solid fa-arrows-rotate" aria-hidden="true" /> Reset view

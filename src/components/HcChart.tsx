@@ -1,5 +1,8 @@
 import { useEffect, useRef } from 'react'
 import Highcharts from 'highcharts'
+import { applyChartTheme } from './chartTheme'
+
+applyChartTheme()
 
 /**
  * Port of the legacy hc-chart wrapper (frontend/app/lib/highcharts-wrapper.js):
@@ -14,7 +17,6 @@ export function HcChart({ options }: { options: Record<string, unknown> | null }
     if (!el || !options) return
     const chart = Highcharts.chart(el, {
       ...options,
-      credits: { position: { align: 'left', x: 15 } },
     })
     const fit = () => {
       const parent = el.parentElement

@@ -1,4 +1,5 @@
 import { PageHeader } from '../components/PageHeader'
+import { EmptyState } from '../components/Workspace'
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '../api/client'
 import type { Sensor } from '../api/types'
@@ -113,176 +114,143 @@ export default function IqDatasetsPage() {
     })
   }
 
+  const totalSets = serials.reduce((t, serial) => t + (datasets[serial]?.length ?? 0), 0)
+
   return (
-    <div className="container">
-      <div className="row">
-        <div className="col-sm-12">
-          <PageHeader title="I/Q Datasets" lead="Access signal recordings for reproducible experiments and offline analysis." />
+    <div className="page-wide">
+      <PageHeader
+        title="I/Q datasets"
+        lead="Raw I/Q recordings from your sensors, for reproducible experiments and offline analysis."
+      />
 
-          <p>
-            Here you can find all accessible I/Q measurements for your
-            sensors. You can download them in two different formats:
-          </p>
-          <ul>
-            <li>
-              <strong>Avro</strong> - contains meta-information and
-              measurement data. Avro is a widely-used binary serialization
-              format which became popular within the Hadoop eco-system.
-            </li>
-            <li>
-              <strong>Raw</strong> - contains only I/Q samples as a sequence
-              of 32bit float values (little endian). If your processing
-              pipeline or analysis tool cannot deal with Avro, this might be
-              a good fit.
-            </li>
-          </ul>
+      <div className="ws-stack">
+        <div className="ws-grid iq-formats">
+          <div className="ws-metric">
+            <div>
+              <span className="ws-metric-label">Avro</span>
+              <p className="iq-format-text">
+                Meta-information plus measurement data in Avro, a widely used binary serialization format from the
+                Hadoop ecosystem.
+              </p>
+            </div>
+            <span className="tool-icon"><i className="fa-solid fa-file-zipper" aria-hidden="true" /></span>
+          </div>
+          <div className="ws-metric">
+            <div>
+              <span className="ws-metric-label">Raw</span>
+              <p className="iq-format-text">
+                I/Q samples only, as a sequence of 32-bit little-endian floats. A good fit if your pipeline cannot
+                read Avro.
+              </p>
+            </div>
+            <span className="tool-icon"><i className="fa-solid fa-file-waveform" aria-hidden="true" /></span>
+          </div>
+        </div>
 
-          {!hasData && !loading ? (
-            <p
-              className="text-center text-muted"
-              style={{ margin: '2em', fontSize: '14pt' }}
-            >
-              No measurements available ☹
-            </p>
-          ) : null}
-          {loading ? (
-            <p
-              className="text-center text-muted"
-              style={{ margin: '2em', fontSize: '14pt' }}
-            >
-              Loading...
-            </p>
-          ) : null}
+        {error ? <div className="alert alert-danger">{error}</div> : null}
 
-          {error ? <div className="alert alert-danger">☹ {error}</div> : null}
-
+        <div className="ws-toolbar">
+          <span className="ws-count">
+            {loading ? 'Loading…' : `${totalSets} recording${totalSets === 1 ? '' : 's'} from ${serials.length} sensor${serials.length === 1 ? '' : 's'}`}
+          </span>
+          <span className="ws-spacer" />
           {hasData ? (
-            <p className="text-right">
-              <button
-                className="btn btn-default btn-xs"
-                type="button"
-                onClick={toggleAccordion}
-              >
-                <span
-                  className={`glyphicon ${
-                    !collapsed ? 'glyphicon-chevron-down' : 'glyphicon-chevron-right'
-                  }`}
-                />
-                &nbsp;
-                {collapsed ? 'Expand' : 'Collapse'} all
-              </button>
-            </p>
+            <button className="btn btn-default btn-sm" type="button" onClick={toggleAccordion}>
+              <i className={`fa-solid fa-${collapsed ? 'up-right-and-down-left-from-center' : 'down-left-and-up-right-to-center'}`} aria-hidden="true" />{' '}
+              {collapsed ? 'Expand' : 'Collapse'} all
+            </button>
           ) : null}
+        </div>
 
+        {!hasData && !loading ? (
+          <section className="ws-card">
+            <EmptyState icon="database" title="No recordings yet" description="I/Q recordings made by your sensors will appear here." />
+          </section>
+        ) : null}
+
+        <div>
           {serials.map((serial) => {
             const measurements = datasets[serial] ?? []
             const info = senInfo[serial]
             return (
               <AccordionPanel
                 key={serial}
-                heading={`Sensor ${info?.name ?? serial}`}
+                heading={
+                  <>
+                    <span className="iq-sensor">{info?.name ?? serial}</span>
+                    <span className="ws-mono">{String(info?.serial ?? serial)}</span>
+                    <span className="badge">{measurements.length} recording{measurements.length === 1 ? '' : 's'}</span>
+                  </>
+                }
                 open={accordion[serial] ?? false}
                 onToggle={(open) => setOpen(serial, open)}
               >
                 {info ? (
-                  <dl className="dl-horizontal">
-                    <dt>Serial/MAC</dt>
-                    <dd>{String(info.serial)}</dd>
-                    <dt>User</dt>
-                    <dd>{info.uid}</dd>
-                    <dt>Address</dt>
-                    <dd>{info.address}</dd>
-                    <dt>Country</dt>
-                    <dd>{info.country}</dd>
+                  <dl className="iq-meta">
+                    <div><dt>Operator</dt><dd>{info.uid ?? '—'}</dd></div>
+                    <div><dt>Address</dt><dd>{info.address ?? '—'}</dd></div>
+                    <div><dt>Country</dt><dd>{info.country ?? '—'}</dd></div>
                   </dl>
                 ) : null}
 
-                <table className="table table-condensed table-striped">
-                  <thead>
-                    <tr>
-                      <th>First Measurement</th>
-                      <th>Last Measurement</th>
-                      <th>Center Frequency</th>
-                      <th>Antenna Gain</th>
-                      <th>Sampling Rate</th>
-                      <th>File Size</th>
-                      <th>Download</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {measurements.map((m, i) => (
-                      <tr key={String(m.id ?? i)}>
-                        {m.firstMeasurement ? (
-                          <td>{formatDate(m.firstMeasurement, true)}</td>
-                        ) : (
-                          <td>
-                            <span className="text-muted">unknown</span>
-                          </td>
-                        )}
-
-                        {m.lastMeasurement ? (
-                          <td>{formatDate(m.lastMeasurement, true)}</td>
-                        ) : (
-                          <td>{formatDate(m.modified, false)}</td>
-                        )}
-
-                        {m.centerFrequency ? (
-                          <td>{m.centerFrequency / 1_000_000}MHz</td>
-                        ) : (
-                          <td>
-                            <span className="text-muted">unknown</span>
-                          </td>
-                        )}
-
-                        {m.antennaGain ? (
-                          <td>{m.antennaGain}dB</td>
-                        ) : (
-                          <td>
-                            <span className="text-muted">unknown</span>
-                          </td>
-                        )}
-
-                        {m.samplingRate ? (
-                          <td>
-                            {m.samplingRate >= 1_000_000 ? (
-                              <span>{(m.samplingRate / 1_000_000).toFixed(3)}MS</span>
-                            ) : (
-                              <span>{m.samplingRate}/s</span>
-                            )}
-                          </td>
-                        ) : (
-                          <td>
-                            <span className="text-muted">unknown</span>
-                          </td>
-                        )}
-
-                        <td>{filesize(m.size)}</td>
-                        <td>
-                          <a
-                            className="btn btn-sm btn-default"
-                            title="Download as Raw File. Please be patient. The download might need a few seconds to start."
-                            href={`/api/iq/download/raw?serial=${serial}&dataset=${m.id}`}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            <span className="glyphicon glyphicon-floppy-save" />
-                            &nbsp;Raw
-                          </a>{' '}
-                          <a
-                            className="btn btn-sm btn-primary"
-                            title="Download as Avro"
-                            href={`/api/iq/download/avro?serial=${serial}&dataset=${m.id}`}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            <span className="glyphicon glyphicon-floppy-save" />
-                            &nbsp;Avro
-                          </a>
-                        </td>
+                <div className="ws-table-wrap">
+                  <table className="table table-condensed">
+                    <thead>
+                      <tr>
+                        <th>First measurement</th>
+                        <th>Last measurement</th>
+                        <th>Center frequency</th>
+                        <th>Antenna gain</th>
+                        <th>Sampling rate</th>
+                        <th>Size</th>
+                        <th className="text-right">Download</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {measurements.map((m, i) => {
+                        const unknown = <span className="ws-secondary">Unknown</span>
+                        return (
+                          <tr key={String(m.id ?? i)}>
+                            <td>{m.firstMeasurement ? formatDate(m.firstMeasurement, true) : unknown}</td>
+                            <td>{m.lastMeasurement ? formatDate(m.lastMeasurement, true) : formatDate(m.modified, false)}</td>
+                            <td>{m.centerFrequency ? `${m.centerFrequency / 1_000_000} MHz` : unknown}</td>
+                            <td>{m.antennaGain ? `${m.antennaGain} dB` : unknown}</td>
+                            <td>
+                              {m.samplingRate
+                                ? m.samplingRate >= 1_000_000
+                                  ? `${(m.samplingRate / 1_000_000).toFixed(3)} MS/s`
+                                  : `${m.samplingRate}/s`
+                                : unknown}
+                            </td>
+                            <td className="ws-mono">{filesize(m.size)}</td>
+                            <td className="text-right">
+                              <span className="ws-row-actions">
+                                <a
+                                  className="btn btn-default btn-xs"
+                                  title="Download as Raw File. Please be patient. The download might need a few seconds to start."
+                                  href={`/api/iq/download/raw?serial=${serial}&dataset=${m.id}`}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                >
+                                  <i className="fa-solid fa-download" aria-hidden="true" /> Raw
+                                </a>
+                                <a
+                                  className="btn btn-primary btn-xs"
+                                  title="Download as Avro"
+                                  href={`/api/iq/download/avro?serial=${serial}&dataset=${m.id}`}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                >
+                                  <i className="fa-solid fa-download" aria-hidden="true" /> Avro
+                                </a>
+                              </span>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </AccordionPanel>
             )
           })}

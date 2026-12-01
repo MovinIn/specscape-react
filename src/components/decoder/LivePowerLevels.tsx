@@ -172,8 +172,8 @@ export function LivePowerLevels({ ref, upperThreshold, lowerThreshold, sliderWid
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     ctx.fillStyle = '#ffffff'
     ctx.fillRect(0, 0, legendW, legendH)
-    ctx.font = '12px Verdana, sans-serif'
-    ctx.fillStyle = '#000000'
+    ctx.font = '12px Inter, -apple-system, "Segoe UI", sans-serif'
+    ctx.fillStyle = '#4b5d6e'
     ctx.textAlign = 'left'
     ctx.textBaseline = 'top'
     ctx.fillText(`${max} dB`, 2, 2)
@@ -181,7 +181,7 @@ export function LivePowerLevels({ ref, upperThreshold, lowerThreshold, sliderWid
     ctx.fillText(`${min} dB`, 2, legendH - 2)
     // draw tick marks at every 10 dB
     const span = max - min || 1
-    ctx.strokeStyle = '#000000'
+    ctx.strokeStyle = '#4b5d6e'
     ctx.lineWidth = 1
     for (let v = Math.ceil(min / 10) * 10; v <= max; v += 10) {
       const yy = legendH - ((v - min) / span) * legendH

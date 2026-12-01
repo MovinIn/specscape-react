@@ -15,6 +15,7 @@ import { BookingList } from '../components/scheduling/BookingList'
 import { ScheduleTabs } from '../components/scheduling/ScheduleTabs'
 import { SensorPicker } from '../components/scheduling/SensorPicker'
 import '../components/scheduling/scheduling.css'
+import { PageHeader } from '../components/PageHeader'
 import {
   BOOKING_PRIORITY,
   MAX_LENGTH_SECONDS,
@@ -514,13 +515,12 @@ export default function ExperimentSchedulingPage() {
 
   // ── render ─────────────────────────────────────────────────────────────────
   return (
-    <div className="container">
-      <h1>Experiment Scheduling</h1>
+    <div className="page-wide xs-page">
+      <PageHeader
+        title="Experiment scheduling"
+        lead="Reserve sensors for a block of time. Bookings run on a fixed slot grid, so the earliest free time is suggested for you. Anything you book starts and stops on its own."
+      />
       <ScheduleTabs byArea={byArea} onChange={switchMode} />
-      <p className="xs-intro">
-        Reserve sensors for a block of time. Bookings run on a fixed slot grid, so the earliest free time is
-        suggested for you. Anything you book starts and stops on its own.
-      </p>
 
       {listNotice && (
         <div className={`alert alert-${listNotice.kind}`} role="alert">
@@ -784,10 +784,10 @@ export default function ExperimentSchedulingPage() {
       </form>
 
       <div className="panel panel-default">
-        <div className="panel-heading">
+        <div className="panel-heading xs-bookings-heading">
           {isAdmin && showAll ? 'All bookings' : 'My bookings'}
           {isAdmin && (
-            <label className="pull-right" style={{ margin: 0, fontWeight: 400 }}>
+            <label className="ws-check">
               <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> Show everyone's
             </label>
           )}

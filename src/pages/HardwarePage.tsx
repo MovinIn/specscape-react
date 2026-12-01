@@ -1,11 +1,10 @@
+import { PageHeader } from '../components/PageHeader'
 export default function HardwarePage() {
   return (
-    <div className="container">
+    <div className="page content-page">
       <div className="row text-justify">
         <div className="col-sm-12">
-          <div className="page-header">
-            <h2>Compatible Hardware</h2>
-          </div>
+          <PageHeader title={"Compatible hardware"} />
 
           <p>
             Setting up your own sensor is easy and cheap. You only need a

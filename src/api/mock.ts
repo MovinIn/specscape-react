@@ -100,12 +100,14 @@ export function mockSpectrumMatrix(rows = 48, cols = 128): number[][] {
 }
 
 export function mockRanking() {
+  // Shape of the real /network/ranking response (RankingEntry).
   return MOCK_SENSORS.map((s, i) => ({
-    rank: i + 1,
+    rankAvailability: i + 1,
     name: s.name,
     serial: s.serial,
-    score: 1000 - i * 120,
-    hours: 720 - i * 40,
+    uid: s.uid,
+    availability: Math.max(0, 97.4 - i * 18.3),
+    onlineMinutes: Math.round((97.4 - i * 18.3) * 432),
   }))
 }
 
@@ -170,7 +172,7 @@ export function mockGet(path: string): unknown | undefined {
   if (bare === '/sensor/list/own') return MOCK_SENSORS.filter((s) => s.owner === 'demo')
   if (bare === '/sensor/status/list') return MOCK_STATUS
   if (bare === '/network/ranking/years') return [2024, 2025, 2026]
-  if (bare === '/network/ranking/months') return [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+  if (bare === '/network/ranking/months') return [202611, 202610, 202609, 202608]
   if (bare === '/network/ranking') return mockRanking()
   if (bare === '/iq/datasets') {
     return {

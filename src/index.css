@@ -882,86 +882,6 @@ span.sw-default-value-header {
   cursor: pointer;
 }
 
-/* Map on top, sensor list below, each in a padded card on a light page. */
-.sensors-page {
-  --sensors-top: 77px; /* sticky site header */
-  --sensors-pad: 28px;
-  min-height: calc(100vh - var(--sensors-top));
-  padding: var(--sensors-pad) 36px 40px;
-  background: #f7f8fa;
-}
-
-.has-sidebar .sensors-page {
-  --sensors-top: 0px; /* the top bar is hidden when the sidebar is shown */
-}
-
-.sensors-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 24px;
-  align-items: start;
-}
-
-.sensors-map-col {
-  position: relative;
-  height: 50vh;
-  min-height: 320px;
-  overflow: hidden;
-  border: 1px solid #e3e5ee;
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 4px 20px rgba(24, 25, 34, 0.05);
-}
-
-.sensors-map-col .leaflet-tooltip {
-  font-size: 16px;
-  padding: 8px 12px;
-}
-
-.sensors-map-col .leaflet-map {
-  height: 100%;
-  min-height: 0;
-}
-
-.sensors-list-col {
-  min-width: 0;
-  padding: 8px 16px 24px;
-  overflow-x: auto;
-  border: 1px solid #e3e5ee;
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 4px 20px rgba(24, 25, 34, 0.05);
-  font-size: 13px;
-}
-
-/* Keep each row on one line (action buttons side by side); the card scrolls
-   sideways if the table is still wider than the space. */
-.sensors-list-col th,
-.sensors-list-col td {
-  padding-left: 6px;
-  padding-right: 6px;
-  white-space: nowrap;
-}
-
-.sensors-list-col td.text-right .btn + .btn {
-  margin-left: 4px;
-}
-
-@media (max-width: 991px) {
-  .sensors-page {
-    padding: 16px 16px 28px;
-  }
-
-  .sensors-layout {
-    gap: 16px;
-  }
-
-  .sensors-map-col {
-    height: 320px;
-    min-height: 0;
-  }
-}
-
 /* Lightweight stand-in for angular-ui-bootstrap's $uibModal. */
 .modal-backdrop-custom {
   position: fixed;
@@ -1285,9 +1205,6 @@ span.sw-default-value-header {
   margin-top: 25px;
 }
 
-.streaming-form {
-  margin-bottom: 5px;
-}
 
 .signaling-loader {
   width: 100%;
@@ -1410,29 +1327,10 @@ span.sw-default-value-header {
 }
 
 /* Spectrum monitor: time/map view toggle and H3 map view */
-.specmon-view-toggle {
-  margin: 8px 0;
-}
 
-.specmon-map-controls {
-  text-align: left;
-  padding: 4px 8px;
-}
 
-.specmon-map-controls .form-inline {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
 
-.specmon-map-controls label {
-  margin: 0;
-}
 
-.specmon-map-controls .map-mhz {
-  width: 90px;
-}
 
 .specmon-map-window {
   display: flex;
@@ -1445,10 +1343,6 @@ span.sw-default-value-header {
   margin: 30px 0 10px 0;
 }
 
-.specmon-map-label {
-  font-weight: bold;
-  min-width: 7em;
-}
 
 .specmon-map-sensors {
   display: flex;

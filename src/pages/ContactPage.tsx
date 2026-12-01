@@ -1,3 +1,4 @@
+import { PageHeader } from '../components/PageHeader'
 import { useState, type FormEvent } from 'react'
 import { api } from '../api/client'
 import { Recaptcha, resetRecaptcha } from '../components/Recaptcha'
@@ -44,12 +45,10 @@ export default function ContactPage() {
   }
 
   return (
-    <div className="container">
+    <div className="page content-page">
       <div className="row">
         <div className="col-sm-12">
-          <div className="page-header">
-            <h2>Contact</h2>
-          </div>
+          <PageHeader title={"Contact"} />
 
           <p>
             If you have any questions, improvements, suggestions or general

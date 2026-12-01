@@ -27,7 +27,7 @@ export function AccordionPanel({
   }
 
   return (
-    <div className="panel panel-default">
+    <div className={`panel panel-default ws-accordion${open ? ' is-open' : ''}`}>
       <div className="panel-heading">
         <button
           type="button"
@@ -35,12 +35,8 @@ export function AccordionPanel({
           aria-expanded={open}
           onClick={toggle}
         >
-          {heading}{' '}
-          <span
-            className={`pull-right glyphicon ${
-              open ? 'glyphicon-chevron-down' : 'glyphicon-chevron-right'
-            }`}
-          />
+          <span className="ws-accordion-heading">{heading}</span>
+          <i className="fa-solid fa-chevron-down ws-accordion-chevron" aria-hidden="true" />
         </button>
       </div>
       <div className={`panel-collapse collapse${open ? ' in' : ''}`}>

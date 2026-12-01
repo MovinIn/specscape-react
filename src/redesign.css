@@ -69,15 +69,7 @@ button,input,select,textarea { font:inherit; }
 @media(max-width:767px) { .header-inner { height:64px; padding:0 20px; }.brand { font-size:22px; }.mobile-nav-toggle { display:block; margin-left:auto; background:transparent; border:1px solid var(--line); padding:7px 11px; border-radius:5px; }.header-actions { display:none; }.header-actions.mobile-open { display:flex; position:absolute; top:64px; left:0; right:0; background:#fff; padding:15px 20px; border-bottom:1px solid var(--line); gap:16px; }.header-actions .nav-menu-panel { right:auto; left:0; }.header-actions .sign-in { margin-left:auto; }.tool-nav { display:none; }.tool-nav.mobile-open { display:block; padding-top:65px; }.tool-nav-inner { flex-direction:column; gap:0; padding:0 20px; }.tool-nav a { font-size:13px; padding:11px 0; }.research-home { padding:28px 20px 0; }.overview-heading { align-items:flex-start; flex-direction:column; margin-bottom:30px; gap:17px; }.overview-heading h1 { font-size:29px; }.overview-heading p { font-size:13px; }.research-tools-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }.research-tool-card,.contribute-card { padding:18px 18px 0; }.contribute-card { padding-bottom:18px; }.section-note { display:none; }.network-statistics { grid-template-columns:repeat(3,1fr); }.network-statistics .network-summary { display:none; }.network-statistics > div:nth-child(3) { border-right:0; }.network-statistics > div { padding:0 12px; }.stat-label { font-size:10px; }.network-statistics strong { font-size:24px; }.resource-strip { align-items:flex-start; flex-direction:column; }.resource-strip > div:last-child { flex-wrap:wrap; }.workspace-footer > div { padding:0 20px; flex-direction:column; }.footer-credit { display:block; margin-top:6px; }.page,.page-wide { padding:28px 20px; }.map-caption { padding:10px 12px; }.workspace-header { position:relative; } }
 @media(max-width:480px) { .research-tools-grid { grid-template-columns:1fr; }.research-tool-card { min-height:220px; }.contribute-card { min-height:200px; }.network-statistics > div > span:last-child { font-size:9px; }.network-statistics { padding:16px 0; }.map-caption { flex-direction:column; gap:3px; }.section-heading { align-items:flex-start; }.section-heading > a { white-space:nowrap; }.section-heading h2 { font-size:18px; } }
 @media(prefers-reduced-motion:reduce) { *,*::before,*::after { transition:none!important; scroll-behavior:auto!important; } }
-.research-workbench { max-width:1440px; margin:auto; padding:32px 36px 0; }
-.research-workbench .es-sbar { background:#fff; border:1px solid var(--line); padding:12px; margin-bottom:12px; font-family:inherit; font-size:12px; }
-.research-workbench .es-sbar form.es-sbar { border:0; margin-bottom:0; padding:0; align-items:center; gap:7px; }
-.research-workbench .es-sbar-val { font-family:monospace; background:#f0f4f8; border-radius:3px; }
-.research-workbench .es-msgbox { font-family:inherit; font-size:12px; }
-.research-workbench #es-specmap-container-2 { border-radius:6px; }
 .btn-xs { padding:3px 7px; font-size:11px; }.btn-sm { padding:7px 12px; font-size:12px; }.btn-lg { padding:13px 22px; font-size:15px; }
-@media(max-width:767px) { .research-workbench { padding:28px 15px 0; }.research-workbench .es-sbar { text-align:left; }.research-workbench .es-sbar form.es-sbar { justify-content:flex-start; } }
-
 /* Keep the title on the image and start the dashboard just below the fade. */
 .home-backdrop {
   position: relative;
@@ -257,3 +249,11 @@ button,input,select,textarea { font:inherit; }
   }
   .tool-nav.mobile-open { padding-top: 0; }
 }
+
+/* Grayscale map tiles on the home network map */
+.network-panel .leaflet-tile-pane { filter: grayscale(0.9) saturate(0.4) contrast(0.88) brightness(1.06); }
+.network-panel .leaflet-container { background: #eff0f4; }
+
+/* Even spacing between home sections whatever their order. */
+.research-home > section:first-child { margin-top: 0; }
+.research-home > section + section { margin-top: 38px; }

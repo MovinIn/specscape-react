@@ -1,4 +1,5 @@
 import { PageHeader } from '../components/PageHeader'
+import { Pill } from '../components/Workspace'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
@@ -427,39 +428,58 @@ export default function SpectrumDecoderPage() {
 
   const nameOf = (id: string | null) => (id ? sensorInfo[id]?.name : undefined)
 
+  const sensorLabel = nameOf(selectedSensor) || (selectedSensor ? `[${selectedSensor}]` : '')
+  const statusPill =
+    webrtcStatus === 'connected' ? (
+      <Pill tone="green">Connected · {sensorLabel}</Pill>
+    ) : webrtcStatus === 'connecting' ? (
+      <Pill tone="amber">Connecting to {sensorLabel || 'sensor'}…</Pill>
+    ) : (
+      <Pill tone="grey">Not connected</Pill>
+    )
+
   return (
     <>
-      <div className="container-fluid research-workbench">
-        <PageHeader title="Spectrum Decoder" lead="Connect to a sensor to stream and decode radio signals." />
+      <div className="page-full decoder-page">
+        <PageHeader
+          title="Spectrum Decoder"
+          lead="Connect to a remote sensor to stream live spectrum and decode FM, AM, ADS-B, AIS, ACARS, LTE, IoT, LoRa and Wi-Fi."
+          actions={
+            <>
+              {statusPill}
+              {webrtcStatus === 'connected' ? (
+                <button className="btn btn-default btn-sm" type="button" onClick={disconnect}>
+                  <i className="fa-solid fa-plug-circle-xmark" aria-hidden="true" /> Disconnect
+                </button>
+              ) : null}
+            </>
+          }
+        />
 
-        <div id="sensor-status" className="panel panel-default">
-          <div className="panel-heading">
-            {webrtcStatus === 'connected' ? (
-              <button className="btn btn-danger btn-xs" type="button" onClick={disconnect}>
-                Disconnect
-              </button>
-            ) : null}
-            {webrtcStatus === 'disconnected' ? <span>Select a sensor to connect to</span> : null}
-            {webrtcStatus === 'connecting' ? <span>Connecting to {nameOf(selectedSensor) || '[]'}...</span> : null}
-            {webrtcStatus === 'connected' ? (
-              <span>
-                {' '}
-                Connected to {nameOf(selectedSensor) || `[${selectedSensor}]`}
-              </span>
-            ) : null}
-          </div>
-
-          <div className="panel-body" style={{ display: webrtcStatus !== 'connected' ? undefined : 'none' }}>
+        <section
+          id="sensor-status"
+          className="ws-card decoder-connect"
+          style={{ display: webrtcStatus !== 'connected' ? undefined : 'none' }}
+        >
+          <header className="ws-card-header">
+            <div className="ws-card-title">
+              <span className="tool-icon ws-card-icon"><i className="fa-solid fa-satellite-dish" aria-hidden="true" /></span>
+              <div>
+                <h2>Choose a sensor</h2>
+                <p>Search by name, or click a sensor on the map. Only sensors with a live connection can stream.</p>
+              </div>
+            </div>
             {signalingSensors.length > 0 ? (
               <form
-                className="form-inline streaming-form"
+                className="decoder-search"
                 onSubmit={(e) => {
                   e.preventDefault()
                   connectToSensorName(searchValue)
                 }}
               >
-                <label htmlFor="sensor-search">Search Sensor</label>{' '}
-                <div className="form-group" style={{ position: 'relative' }}>
+                <label className="sr-only" htmlFor="sensor-search">Search sensor</label>
+                <div className="ws-search">
+                  <i className="fa-solid fa-magnifying-glass" aria-hidden="true" />
                   <input
                     className="form-control input-sm"
                     id="sensor-search"
@@ -489,74 +509,93 @@ export default function SpectrumDecoderPage() {
                             }}
                           >
                             <span>{highlight(s.name ?? '', searchValue)}</span>{' '}
-                            {s.rtcStatus !== 'ready' ? '(not available)' : ''}
+                            {s.rtcStatus !== 'ready' ? <span className="ws-secondary">(not available)</span> : ''}
                           </a>
                         </li>
                       ))}
                     </ul>
                   ) : null}
-                </div>{' '}
-                <div className="form-group">
-                  <button type="submit" className="btn btn-success" disabled={webrtcStatus === 'connecting'}>
-                    Connect
-                  </button>
                 </div>
+                <button type="submit" className="btn btn-primary btn-sm" disabled={webrtcStatus === 'connecting'}>
+                  Connect
+                </button>
               </form>
             ) : null}
+          </header>
 
-            {error !== null ? (
-              <div className="alert alert-warning" role="alert">
-                <p>{error}</p>
-              </div>
-            ) : null}
-
-            <div style={{ display: webrtcStatus === 'disconnected' ? undefined : 'none' }}>
-              <EsLeafletMap
-                sensors={joinedSensorInfo}
-                rtc
-                scrolling
-                onSelect={(serial) => connectToSensor(serial)}
-                refresh={webrtcStatus}
-              />
+          {error !== null ? (
+            <div className="alert alert-warning decoder-alert" role="alert">
+              {error}
             </div>
+          ) : null}
 
-            {webrtcStatus === 'connecting' ? (
-              <div className="signaling-loader">
-                <div className="lds-ripple">
-                  <div />
-                  <div />
-                </div>
-                <h3>Connecting...</h3>
-              </div>
-            ) : null}
+          <div className="decoder-map" style={{ display: webrtcStatus === 'disconnected' ? undefined : 'none' }}>
+            <EsLeafletMap
+              sensors={joinedSensorInfo}
+              rtc
+              scrolling
+              onSelect={(serial) => connectToSensor(serial)}
+              refresh={webrtcStatus}
+            />
           </div>
-        </div>
+
+          {webrtcStatus === 'connecting' ? (
+            <div className="signaling-loader">
+              <div className="lds-ripple">
+                <div />
+                <div />
+              </div>
+              <h3>Connecting to {sensorLabel || 'sensor'}…</h3>
+            </div>
+          ) : null}
+        </section>
 
         <div
           id="decoding-controls"
+          className="ws-stack"
           style={{ position: 'relative', display: webrtcStatus === 'connected' ? undefined : 'none' }}
         >
-          <LivePowerLevels
-            ref={powerRef}
-            upperThreshold={thresholds.upper}
-            lowerThreshold={thresholds.lower}
-            sliderWidth={sliderWidth}
-            showSlider
-          />
+          <section className="ws-card">
+            <header className="ws-card-header">
+              <div className="ws-card-title">
+                <div>
+                  <h2>Live spectrum</h2>
+                  <p>Click the waterfall to tune to a frequency.</p>
+                </div>
+              </div>
+            </header>
+            <div className="ws-card-body decoder-live">
+              <LivePowerLevels
+                ref={powerRef}
+                upperThreshold={thresholds.upper}
+                lowerThreshold={thresholds.lower}
+                sliderWidth={sliderWidth}
+                showSlider
+              />
 
-          <LiveWaterfall
-            ref={waterfallRef}
-            enableInteraction={controlsEnabled}
-            showSlider
-            hideTooltip={false}
-            onFreqClick={waterfallClick}
-            onThresholds={(upper, lower) => setThresholds({ upper, lower })}
-            onSliderWidth={setSliderWidth}
-          />
+              <LiveWaterfall
+                ref={waterfallRef}
+                enableInteraction={controlsEnabled}
+                showSlider
+                hideTooltip={false}
+                onFreqClick={waterfallClick}
+                onThresholds={(upper, lower) => setThresholds({ upper, lower })}
+                onSliderWidth={setSliderWidth}
+              />
+            </div>
+          </section>
 
-          <div className="row" style={{ marginTop: 25 }}>
-            <div className="col-sm-2">Center Frequency:</div>
-            <div className="col-sm-7" style={{ margin: -20 }}>
+          <section className="ws-card">
+            <header className="ws-card-header">
+              <div className="ws-card-title">
+                <div>
+                  <h2>Tuning</h2>
+                  <p>{controlsEnabled ? 'Changes are sent to the sensor when you release the slider.' : 'This decoder uses a fixed frequency.'}</p>
+                </div>
+              </div>
+            </header>
+            <div className="ws-card-body decoder-tuning">
+              <span className="ws-field-label">Center frequency</span>
               <RzSlider
                 value={selectedFreq}
                 floor={0}
@@ -565,19 +604,15 @@ export default function SpectrumDecoderPage() {
                 onChange={(v) => setSelectedFreq(v)}
                 onEnd={() => retune()}
               />
-            </div>
-            <div className="col-sm-3">
-              <EsSelFreq
-                defaultUnit={defaultUnit}
-                selectedFrequency={selectedFreq}
-                isDisabled={!controlsEnabled}
-                onChange={setSelectedFreq}
-              />
-            </div>
-          </div>
-          <div className="row" style={{ marginTop: 15 }}>
-            <div className="col-sm-2">Antenna Gain:</div>
-            <div className="col-sm-7" style={{ margin: -20 }}>
+              <div>
+                <EsSelFreq
+                  defaultUnit={defaultUnit}
+                  selectedFrequency={selectedFreq}
+                  isDisabled={!controlsEnabled}
+                  onChange={setSelectedFreq}
+                />
+              </div>
+              <span className="ws-field-label">Antenna gain</span>
               <RzSlider
                 value={antennaGain}
                 floor={0}
@@ -588,15 +623,19 @@ export default function SpectrumDecoderPage() {
                 }}
                 onEnd={() => retune()}
               />
+              <div>
+                {antennaGain !== 0 ? (
+                  <input className="form-control input-sm decoder-gain" type="number" value={antennaGain} min={0} max={49} readOnly aria-label="Antenna gain" />
+                ) : (
+                  <Pill tone="blue">Auto</Pill>
+                )}
+              </div>
             </div>
-            <div className="col-sm-3">
-              {antennaGain !== 0 ? <input type="number" value={antennaGain} min={0} max={49} readOnly /> : <span>Auto</span>}
-            </div>
-          </div>
+          </section>
           <audio ref={audioRef} id="audio" autoPlay controls className="hidden" />
 
-          <div style={{ marginTop: 20 }}>
-            <ul className="nav nav-tabs">
+          <section className="ws-card decoder-tabs">
+            <ul className="nav nav-tabs" role="tablist">
               {TABS.map((t) => (
                 <li key={t.key} className={`uib-tab nav-item${activeTab === t.key ? ' active' : ''}`}>
                   <a
@@ -612,14 +651,12 @@ export default function SpectrumDecoderPage() {
                 </li>
               ))}
             </ul>
-            <div className="tab-content">
+            <div className="tab-content ws-card-body">
               {(['fm', 'am'] as const).map((k) => (
                 <div key={k} className={`tab-pane${activeTab === k ? ' active' : ''}`}>
-                  <div className="row">
-                    <div className="col-sm-1" style={{ marginTop: 25 }}>
-                      Volume:
-                    </div>
-                    <div className="col-sm-11">
+                  <div className="decoder-volume">
+                    <span className="ws-field-label">Volume</span>
+                    <div>
                       <RzSlider
                         value={volumeSliderVal}
                         floor={0}
@@ -646,7 +683,7 @@ export default function SpectrumDecoderPage() {
 
               <div className={`tab-pane${activeTab === 'acars' ? ' active' : ''}`}>
                 {acarsMsgs.map((m, i) => (
-                  <table key={i} className="table table-condensed" style={{ border: '1px solid #ccc' }}>
+                  <table key={i} className="table table-condensed decoder-msg">
                     <tbody>
                       <tr className="text-muted">
                         <td>
@@ -682,7 +719,7 @@ export default function SpectrumDecoderPage() {
 
               <div className={`tab-pane${activeTab === 'lte' ? ' active' : ''}`}>
                 {lteResults.length > 0 ? (
-                  <table className="table table-condensed" style={{ border: '1px solid #ccc' }}>
+                  <table className="table table-condensed">
                     <thead>
                       <tr>
                         <th>ID</th>
@@ -715,7 +752,7 @@ export default function SpectrumDecoderPage() {
                     </tbody>
                   </table>
                 ) : null}
-                <div className="well">
+                <div className="decoder-log">
                   <ul className="list-unstyled">
                     {lteMsgs.map((m, i) => (
                       <li key={i}>
@@ -733,7 +770,7 @@ export default function SpectrumDecoderPage() {
               ] as const).map(([k, msgs]) => (
                 <div key={k} className={`tab-pane${activeTab === k ? ' active' : ''}`}>
                   {msgs.map((m, i) => (
-                    <table key={i} className="table table-condensed" style={{ border: '1px solid #ccc' }}>
+                    <table key={i} className="table table-condensed decoder-msg">
                       <tbody>
                         <tr className="text-muted">
                           <td colSpan={3}>
@@ -748,7 +785,7 @@ export default function SpectrumDecoderPage() {
 
               <div className={`tab-pane${activeTab === 'wifi' ? ' active' : ''}`}>
                 {wifiMsgs.length > 0 ? (
-                  <table className="table table-condensed" style={{ border: '1px solid #ccc' }}>
+                  <table className="table table-condensed">
                     <thead>
                       <tr>
                         <th>BSSID</th>
@@ -773,7 +810,7 @@ export default function SpectrumDecoderPage() {
                 ) : null}
               </div>
             </div>
-          </div>
+          </section>
         </div>
       </div>
 
@@ -781,17 +818,17 @@ export default function SpectrumDecoderPage() {
         <div className="text-center white-overlay">
           {signalingStatus === 'connecting' ? (
             <div>
-              <h2 className="text-info">Connecting Backend...</h2>
+              <h2>Connecting to the signaling server…</h2>
             </div>
           ) : null}
           {signalingStatus === 'disconnected' ? (
             <div>
-              <h2 className="text-danger">Disconnected</h2>
+              <h2>Signaling server unavailable</h2>
               <p>
                 The control connection to the backend is unavailable. There might be an error on our side. You can
                 retry, refresh the page or come back later.
               </p>
-              <button className="btn btn-warning" type="button" onClick={connectToSignalingServer}>
+              <button className="btn btn-primary" type="button" onClick={connectToSignalingServer}>
                 Retry
               </button>
             </div>

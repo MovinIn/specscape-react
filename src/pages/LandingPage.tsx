@@ -76,33 +76,6 @@ export default function LandingPage() {
         </div>
       </header>
     <div className="research-home">
-      <section aria-labelledby="tools-heading">
-        <div className="section-heading"><div><h2 id="tools-heading">Research tools</h2></div></div>
-        <div className="research-tools-grid">
-          {researchTools.map((tool, index) => <Link to={tool.to} key={tool.to} className="research-tool-card">
-            <div className="tool-card-top"><span className="tool-icon"><i className={`fa-solid fa-${tool.icon}`} aria-hidden="true" /></span><span className="tool-category">{tool.label}</span></div>
-            <h3>{tool.title}</h3><p>{tool.description}</p>
-            <div className="tool-card-bottom"><span>Open {index === 0 ? 'monitor' : index === 1 ? 'decoder' : index === 2 ? 'dashboard' : index === 3 ? 'datasets' : 'ranking'}</span><i className="fa-solid fa-arrow-right" aria-hidden="true" /></div>
-          </Link>)}
-          <div className="contribute-card"><span className="tool-icon"><i className="fa-solid fa-tower-broadcast" aria-hidden="true" /></span><h3>Better research starts<br />with broader coverage.</h3><p>Host a sensor and contribute measurements to an open research network.</p><Link to="/join">Contribute to the network <i className="fa-solid fa-arrow-right" aria-hidden="true" /></Link></div>
-        </div>
-      </section>
-      <section className="network-section" aria-labelledby="network-heading">
-        <div className="section-heading"><div><h2 id="network-heading">Add to a connected spectrum network.</h2></div></div>
-        <div className="network-panel">
-          <div className="network-statistics" aria-live="polite">
-            <div><strong>{online}</strong><span className="stat-label">Online sensors <span className="status-dot status-dot-trailing" aria-hidden="true" /></span></div>
-            <div><strong>{registered}</strong><span className="stat-label">Registered sensors</span></div>
-            <div><strong>{users}</strong><span className="stat-label">Registered users</span></div>
-            <Link to="/sensors" className="network-sensors-link">
-              <span className="tool-icon"><i className="fa-regular fa-eye" aria-hidden="true" /></span>
-              <span>View sensors</span>
-              <i className="fa-solid fa-arrow-right resource-arrow" aria-hidden="true" />
-            </Link>
-          </div>
-          <LeafletMap markers={markers} height={330} center={[42, -87]} zoom={5} fitToMarkers zoomOnMarkerClick />
-        </div>
-      </section>
       <section className="about-specscape-section" aria-labelledby="about-specscape-heading">
         <div className="section-heading"><h2 id="about-specscape-heading">What is SpecScape?</h2></div>
         <div className="about-specscape-content">
@@ -136,6 +109,33 @@ export default function LandingPage() {
           height={246}
           loading="lazy"
         />
+        </div>
+      </section>
+      <section aria-labelledby="tools-heading">
+        <div className="section-heading"><div><h2 id="tools-heading">Research tools</h2></div></div>
+        <div className="research-tools-grid">
+          {researchTools.map((tool, index) => <Link to={tool.to} key={tool.to} className="research-tool-card">
+            <div className="tool-card-top"><span className="tool-icon"><i className={`fa-solid fa-${tool.icon}`} aria-hidden="true" /></span><span className="tool-category">{tool.label}</span></div>
+            <h3>{tool.title}</h3><p>{tool.description}</p>
+            <div className="tool-card-bottom"><span>Open {index === 0 ? 'monitor' : index === 1 ? 'decoder' : index === 2 ? 'dashboard' : index === 3 ? 'datasets' : 'ranking'}</span><i className="fa-solid fa-arrow-right" aria-hidden="true" /></div>
+          </Link>)}
+          <div className="contribute-card"><span className="tool-icon"><i className="fa-solid fa-tower-broadcast" aria-hidden="true" /></span><h3>Better research starts<br />with broader coverage.</h3><p>Host a sensor and contribute measurements to an open research network.</p><Link to="/join">Contribute to the network <i className="fa-solid fa-arrow-right" aria-hidden="true" /></Link></div>
+        </div>
+      </section>
+      <section className="network-section" aria-labelledby="network-heading">
+        <div className="section-heading"><div><h2 id="network-heading">Add to a connected spectrum network.</h2></div></div>
+        <div className="network-panel">
+          <div className="network-statistics" aria-live="polite">
+            <div><strong>{online}</strong><span className="stat-label">Online sensors <span className="status-dot status-dot-trailing" aria-hidden="true" /></span></div>
+            <div><strong>{registered}</strong><span className="stat-label">Registered sensors</span></div>
+            <div><strong>{users}</strong><span className="stat-label">Registered users</span></div>
+            <Link to="/sensors" className="network-sensors-link">
+              <span className="tool-icon"><i className="fa-regular fa-eye" aria-hidden="true" /></span>
+              <span>View sensors</span>
+              <i className="fa-solid fa-arrow-right resource-arrow" aria-hidden="true" />
+            </Link>
+          </div>
+          <LeafletMap markers={markers} height={330} center={[42, -87]} zoom={5} fitToMarkers zoomOnMarkerClick />
         </div>
       </section>
       <section className="resource-section" aria-labelledby="resources-heading">

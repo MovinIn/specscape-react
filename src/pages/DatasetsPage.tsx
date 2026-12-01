@@ -1,11 +1,10 @@
+import { PageHeader } from '../components/PageHeader'
 export default function DatasetsPage() {
   return (
-    <div className="container">
+    <div className="page content-page">
       <div className="row">
         <div className="col-sm-12">
-          <div className="page-header">
-            <h2>Datasets</h2>
-          </div>
+          <PageHeader title={"Public datasets"} />
 
           <div className="panel panel-default">
             <div className="panel-heading" id="balloon">
