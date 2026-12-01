@@ -336,7 +336,7 @@ export const api = {
     })
   },
 
-  // ── Experiment scheduling (lambda routes to be built; see Scheduler_API walkthrough §7) ──
+  // ── Experiment scheduling (lambda routes; see backend doc/Scheduling-API.md) ──
 
   /** GET /schedule/bookings[?sensor=] → controller GET /task/list. */
   listBookings(sensor?: string, mockHint?: { viewer?: string; sampleSerial?: string }) {

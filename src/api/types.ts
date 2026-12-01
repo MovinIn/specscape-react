@@ -76,6 +76,8 @@ export interface ControllerInfo {
   ProcessID?: number | null
   Timing?: unknown
   SoftwareInfo?: { ElectrosensePackage?: string } | null
+  /** Live GPS fix; when non-null it overrides staticInfo.position on the map. */
+  Position?: { Latitude: number; Longitude: number; Altitude?: number } | null
   [key: string]: unknown
 }
 
