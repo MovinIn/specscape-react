@@ -80,6 +80,19 @@ function describe(err: unknown, what: string): { notice: Notice; conflicts: Conf
       conflicts: null,
     }
   }
+  if (e.status === 401) {
+    return { notice: { kind: 'warning', lines: ['Please sign in to book sensors.'] }, conflicts: null }
+  }
+  if (e.status === 403 && data?.message === 'Not allowed') {
+    return { notice: { kind: 'danger', lines: ['You can only change or cancel your own bookings.'] }, conflicts: null }
+  }
+  if (e.status === 403) {
+    // Spring Security rejected the CSRF token (no JSON body)
+    return { notice: { kind: 'warning', lines: ['Your session has expired. Please reload the page and try again.'] }, conflicts: null }
+  }
+  if (e.status === 502) {
+    return { notice: { kind: 'warning', lines: ['The scheduler is offline right now. Please try again in a few minutes.'] }, conflicts: null }
+  }
   if (e.status === 404 && data?.message === 'Task not found') {
     return { notice: { kind: 'warning', lines: ['That booking no longer exists. The list has been refreshed.'] }, conflicts: null }
   }

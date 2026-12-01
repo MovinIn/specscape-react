@@ -164,7 +164,8 @@ export default function SensorsPage() {
   const mapSensors: MapSensor[] = useMemo(() => {
     const out: MapSensor[] = []
     for (const s of sensors) {
-      const c = coordsOf(s)
+      const gps = statusMap[String(s.serial)]?.Position
+      const c = gps ? { lat: gps.Latitude, lon: gps.Longitude } : coordsOf(s)
       if (!c || s.serial === undefined) continue
       // EsLeafletMap reads position.latitude/longitude
       out.push({
@@ -173,7 +174,7 @@ export default function SensorsPage() {
       })
     }
     return out
-  }, [sensors])
+  }, [sensors, statusMap])
 
   const statusRows = statusDialog
     ? statusMap[String(statusDialog.serial)]

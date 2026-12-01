@@ -76,6 +76,8 @@ export const MOCK_STATUS: SensorStatusEntry[] = MOCK_SENSORS.map((s) => ({
   controllerInfo: {
     Status: s.sensing ? 'RUNNING' : 'OFF',
     SoftwareInfo: { ElectrosensePackage: 'mock-1.0' },
+    // the bus has a live GPS fix a little away from its static position
+    Position: s.mobile ? { Latitude: 47.3769, Longitude: 8.5417, Altitude: 408 } : null,
   },
 }))
 
