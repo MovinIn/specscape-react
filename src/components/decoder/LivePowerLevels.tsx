@@ -1,4 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
+import { RzSlider } from '../RzSlider'
 
 export type LivePowerLevelsHandle = {
   setData: (data: number[]) => void
@@ -12,9 +13,14 @@ type Props = {
   lowerThreshold: number
   /** Width of the waterfall slider column, so the plot lines up with the waterfall. */
   sliderWidth: number
+  /** When true, renders a vertical range slider on the left to control the Y axis. */
+  showSlider?: boolean
 }
 
 const HEIGHT = 250
+/** Legend canvas width; with the 44px slider it matches the waterfall's side column (154px). */
+const LEGEND_WIDTH = 110
+const SIDE_WIDTH = 44 + LEGEND_WIDTH
 const FONT = '"Lucida Grande", "Lucida Sans Unicode", Arial, Helvetica, sans-serif'
 
 /**
@@ -22,13 +28,17 @@ const FONT = '"Lucida Grande", "Lucida Sans Unicode", Arial, Helvetica, sans-ser
  * (black line, #040534 fill, "Power Level [dB/Hz]" y axis, hidden x axis),
  * drawn on a canvas with Highcharts' default spacing and styling.
  */
-export function LivePowerLevels({ ref, upperThreshold, lowerThreshold, sliderWidth }: Props) {
+export function LivePowerLevels({ ref, upperThreshold, lowerThreshold, sliderWidth, showSlider = false }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const legendCanvasRef = useRef<HTMLCanvasElement>(null)
   const dataRef = useRef<number[]>([])
   const lastDataTime = useRef(0)
   const [noData, setNoData] = useState(true)
   const range = useRef({ min: -50, max: 0 })
+  // Slider-controlled Y axis range (dB). Low handle = min (floor), high handle = max (ceil).
+  const [sliderLow, setSliderLow] = useState(-50)
+  const [sliderHigh, setSliderHigh] = useState(0)
 
   function draw() {
     const canvas = canvasRef.current
@@ -125,11 +135,68 @@ export function LivePowerLevels({ ref, upperThreshold, lowerThreshold, sliderWid
     },
   }))
 
+  // When slider is visible, slider values control the range; otherwise use waterfall thresholds.
   useEffect(() => {
-    range.current = { max: upperThreshold * -50, min: lowerThreshold * -50 }
-    draw()
+    if (!showSlider) {
+      range.current = { max: upperThreshold * -50, min: lowerThreshold * -50 }
+      draw()
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [upperThreshold, lowerThreshold])
+  }, [upperThreshold, lowerThreshold, showSlider])
+
+  useEffect(() => {
+    if (showSlider) {
+      range.current = { min: sliderLow, max: sliderHigh }
+      draw()
+      drawPowerLegend()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sliderLow, sliderHigh, showSlider])
+
+  function drawPowerLegend() {
+    const canvas = legendCanvasRef.current
+    if (!canvas) return
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    const { min, max } = range.current
+    // Draw at device resolution; the canvas keeps its CSS size across redraws.
+    const legendW = Number(canvas.dataset.w ?? canvas.width)
+    const legendH = Number(canvas.dataset.h ?? canvas.height)
+    canvas.dataset.w = String(legendW)
+    canvas.dataset.h = String(legendH)
+    const dpr = Math.max(2, window.devicePixelRatio || 1)
+    canvas.width = Math.round(legendW * dpr)
+    canvas.height = Math.round(legendH * dpr)
+    canvas.style.width = `${legendW}px`
+    canvas.style.height = `${legendH}px`
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(0, 0, legendW, legendH)
+    ctx.font = '12px Verdana, sans-serif'
+    ctx.fillStyle = '#000000'
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'top'
+    ctx.fillText(`${max} dB`, 2, 2)
+    ctx.textBaseline = 'bottom'
+    ctx.fillText(`${min} dB`, 2, legendH - 2)
+    // draw tick marks at every 10 dB
+    const span = max - min || 1
+    ctx.strokeStyle = '#000000'
+    ctx.lineWidth = 1
+    for (let v = Math.ceil(min / 10) * 10; v <= max; v += 10) {
+      const yy = legendH - ((v - min) / span) * legendH
+      ctx.beginPath()
+      ctx.moveTo(0, yy)
+      ctx.lineTo(legendW, yy)
+      ctx.stroke()
+      // label sits just above its line, and is skipped where it would touch an end label
+      if (v !== min && v !== max && yy > 18 && yy < legendH - 18) {
+        ctx.fillStyle = '#000000'
+        ctx.textBaseline = 'bottom'
+        ctx.fillText(`${v}`, 2, yy - 2)
+      }
+    }
+  }
 
   useEffect(() => {
     const t = window.setInterval(() => setNoData(Date.now() - lastDataTime.current > 100), 250)
@@ -143,11 +210,40 @@ export function LivePowerLevels({ ref, upperThreshold, lowerThreshold, sliderWid
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const spacer = Math.max(0, sliderWidth - 73)
+  const spacer = Math.max(0, sliderWidth)
 
   return (
     <div style={{ width: '100%', display: 'flex', flexDirection: 'row', alignItems: 'stretch' }}>
-      <div style={{ flexBasis: spacer, minWidth: spacer, flexGrow: 0 }}>&nbsp;</div>
+      {showSlider ? (
+        // Vertical range slider + dB legend, mirroring the waterfall slider layout
+        <div
+          id="es-power-slider-container"
+          style={{ display: 'flex', flexDirection: 'row', height: HEIGHT, flex: `0 0 ${SIDE_WIDTH}px`, width: SIDE_WIDTH }}
+        >
+          <RzSlider
+            vertical
+            hideBubbles
+            value={sliderLow}
+            high={sliderHigh}
+            floor={-100}
+            ceil={0}
+            onChange={(lo, hi) => {
+              setSliderLow(lo)
+              if (hi !== undefined) setSliderHigh(hi)
+            }}
+            style={{ flex: '1 1 auto' }}
+          />
+          <canvas
+            ref={legendCanvasRef}
+            id="es-power-legend-canvas"
+            width={LEGEND_WIDTH}
+            height={HEIGHT}
+            style={{ display: 'block' }}
+          />
+        </div>
+      ) : (
+        <div style={{ flexBasis: spacer, minWidth: spacer, flexGrow: 0 }}>&nbsp;</div>
+      )}
       <div style={{ flex: '1 0 auto', width: 100 }}>
         <div style={{ width: '100%', minHeight: HEIGHT, position: 'relative' }}>
           <div ref={wrapRef} id="power-level-chart" style={{ width: '100%' }}>

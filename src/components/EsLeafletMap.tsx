@@ -4,46 +4,51 @@ import 'leaflet.markercluster'
 import 'leaflet.markercluster/dist/MarkerCluster.css'
 import 'leaflet.markercluster/dist/MarkerCluster.Default.css'
 import type { Sensor } from '../api/types'
+import { sensorCluster } from '../lib/sensorGeo'
+import { sensorIcon, type SensorState } from '../lib/sensorIcon'
 
-/** Public Mapbox token (set in .env.local) for the legacy es-leaflet-map style. */
-const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN ?? ''
-const TILES = `https://api.mapbox.com/styles/v1/electrosense/ck37c8r850txw1cqoolb5v136/tiles/256/{z}/{x}/{y}@2x?access_token=${MAPBOX_TOKEN}`
-const MARKER = (color: string) =>
-  `https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-${color}.png`
+/** Same light OSM tiles as the other maps; the shared grey filter in index.css styles them. */
+const TILES = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
+const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
 const ZOOM_AFTER_PAN = 18
 
 export type MapSensor = Sensor & { rtcStatus?: string; connected?: boolean }
 
 type Props = {
   sensors: MapSensor[]
-  /** Color markers by rtcStatus (ready = green, otherwise yellow). */
+  /** Color markers by rtcStatus (ready = green, otherwise amber). */
   rtc?: boolean
   scrolling?: boolean
   onSelect?: (serial: string) => void
   /** Changing this re-measures the map (legacy `refresh` binding). */
   refresh?: unknown
+  /** CSS height for the map container. Defaults to 420px. */
+  height?: string | number
+  /** On first load, zoom in on the area holding most of the sensors. */
+  fitCluster?: boolean
+  /** Serial of a sensor to zoom to when it changes. */
+  selectedSerial?: string | null
 }
 
-function markerImage(s: MapSensor, rtc: boolean) {
-  if (rtc) return MARKER(s.rtcStatus === 'ready' ? 'green' : 'yellow')
-  if (s.sensing) return MARKER('green')
-  if (s.connected) return MARKER('grey')
-  return MARKER('blue')
+function sensorState(s: MapSensor, rtc: boolean): SensorState {
+  if (rtc) return s.rtcStatus === 'ready' ? 'online' : 'idle'
+  if (s.sensing) return 'online'
+  if (s.connected) return 'idle'
+  return 'offline'
 }
-
-const icon = (url: string) => L.icon({ iconUrl: url, iconSize: [21, 34] })
 
 /**
  * Port of the es-leaflet-map component as the Spectrum Decoder uses it:
  * clustered markers, no popups (the page passes no `infowindow`), and a
  * click selects the sensor, zooms in and turns its marker yellow.
  */
-export function EsLeafletMap({ sensors, rtc = false, scrolling = true, onSelect, refresh }: Props) {
+export function EsLeafletMap({ sensors, rtc = false, scrolling = true, onSelect, refresh, height = 420, fitCluster = false, selectedSerial }: Props) {
   const divRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<L.Map | null>(null)
   const clusterRef = useRef<L.MarkerClusterGroup | null>(null)
   const markersRef = useRef<Record<string, L.Marker & { sensor?: MapSensor }>>({})
   const onSelectRef = useRef(onSelect)
+  const fittedRef = useRef(false)
 
   useEffect(() => {
     onSelectRef.current = onSelect
@@ -66,7 +71,7 @@ export function EsLeafletMap({ sensors, rtc = false, scrolling = true, onSelect,
       polygonOptions: { weight: 1, color: '#c5c5c5', fillColor: '#5e9cff' },
     })
     map.addLayer(cluster)
-    L.tileLayer(TILES, { maxZoom: 18 }).addTo(map)
+    L.tileLayer(TILES, { maxZoom: 18, attribution: ATTRIBUTION }).addTo(map)
     mapRef.current = map
     clusterRef.current = cluster
     return () => {
@@ -104,10 +109,13 @@ export function EsLeafletMap({ sensors, rtc = false, scrolling = true, onSelect,
       }
       if (prev) cluster.removeLayer(prev)
 
-      const marker = L.marker([lat, lon], { icon: icon(markerImage(s, rtc)) }) as L.Marker & {
+      const marker = L.marker([lat, lon], { icon: sensorIcon(sensorState(s, rtc)) }) as L.Marker & {
         sensor?: MapSensor
       }
       marker.sensor = s
+      const tip = document.createElement('span')
+      tip.textContent = s.name ? `${s.name} (${serial})` : `Sensor ${serial}`
+      marker.bindTooltip(tip, { direction: 'top', offset: [0, -16] })
       marker.on('click', () => selectSensor(serial))
       cluster.addLayer(marker)
       current[serial] = marker
@@ -123,7 +131,11 @@ export function EsLeafletMap({ sensors, rtc = false, scrolling = true, onSelect,
       }
     }
     const serials = Object.keys(current)
-    if ((!anyVisible || serials.length === 1) && serials.length > 0) {
+    const area = fitCluster && !fittedRef.current ? sensorCluster(sensors) : null
+    if (area) {
+      fittedRef.current = true
+      map.fitBounds(L.latLngBounds(area.points), { padding: [40, 40], maxZoom: 13 })
+    } else if ((!anyVisible || serials.length === 1) && serials.length > 0) {
       map.panTo(current[serials[0]].getLatLng())
     }
 
@@ -135,17 +147,28 @@ export function EsLeafletMap({ sensors, rtc = false, scrolling = true, onSelect,
         m.setZoom(ZOOM_AFTER_PAN)
         m.panTo(marker.getLatLng())
       }
-      // no info windows on this page: highlight the selection instead
+      // no info windows on this page: halo the selection (status colour is kept)
       for (const [s, mk] of Object.entries(current)) {
-        mk.setIcon(icon(s === serial ? MARKER('yellow') : markerImage(mk.sensor!, rtc)))
+        mk.setIcon(sensorIcon(sensorState(mk.sensor!, rtc), s === serial))
       }
     }
   }, [sensors, rtc])
+
+  // zoom to an externally selected sensor (e.g. a clicked list row)
+  useEffect(() => {
+    const marker = selectedSerial ? markersRef.current[selectedSerial] : undefined
+    const map = mapRef.current
+    if (!marker || !map) return
+    clusterRef.current?.zoomToShowLayer(marker, () => {
+      map.flyTo(marker.getLatLng(), ZOOM_AFTER_PAN, { duration: 0.8 })
+    })
+  }, [selectedSerial])
 
   useEffect(() => {
     const t = window.setTimeout(() => mapRef.current?.invalidateSize())
     return () => window.clearTimeout(t)
   }, [refresh])
 
-  return <div ref={divRef} style={{ width: '100%', height: 420, position: 'relative', zIndex: 1 }} />
+  const cssHeight = typeof height === 'number' ? `${height}px` : height
+  return <div ref={divRef} style={{ width: '100%', height: cssHeight, position: 'relative', zIndex: 1 }} />
 }

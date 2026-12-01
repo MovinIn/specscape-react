@@ -13,6 +13,10 @@ type Props = {
   onChange: (value: number, high?: number) => void
   /** Fired once when the user releases a handle (rzslider's onEnd). */
   onEnd?: (value: number, high?: number) => void
+  /** Text for the value bubbles (rzslider's `translate`); the raw number when omitted. */
+  format?: (value: number) => string
+  /** Hide the value bubbles above the handles. */
+  hideBubbles?: boolean
   style?: CSSProperties
 }
 
@@ -34,6 +38,8 @@ export function RzSlider({
   disabled = false,
   onChange,
   onEnd,
+  format,
+  hideBubbles = false,
   style,
 }: Props) {
   const rootRef = useRef<HTMLDivElement>(null)
@@ -106,7 +112,7 @@ export function RzSlider({
       className="rz-bubble"
       style={vertical ? { bottom: pos(t) } : { left: center(t), transform: 'translateX(-50%)' }}
     >
-      {v}
+      {format ? format(v) : v}
     </span>
   )
 
@@ -132,8 +138,8 @@ export function RzSlider({
       </span>
       {pointer(lowT, 'low')}
       {high !== undefined ? pointer(highT, 'high') : null}
-      {bubble(lowT, value, 'low')}
-      {high !== undefined ? bubble(highT, high, 'high') : null}
+      {hideBubbles ? null : bubble(lowT, value, 'low')}
+      {hideBubbles || high === undefined ? null : bubble(highT, high, 'high')}
       {showTicks ? (
         <ul className="rz-ticks">
           {ticks.map((v) => {

@@ -125,7 +125,7 @@ body {
 /* Accordion header toggle (mirrors angular-ui-bootstrap's uib-accordion-heading
    rendered as a .panel-title link) — reset button chrome, keep panel-heading
    text styling and full-width click target. */
-.panel-heading .accordion-toggle {
+.panel-heading button.accordion-toggle {
   display: block;
   width: 100%;
   padding: 0;
@@ -138,13 +138,13 @@ body {
   cursor: pointer;
 }
 
-.panel-heading .accordion-toggle:hover,
-.panel-heading .accordion-toggle:focus {
+.panel-heading button.accordion-toggle:hover,
+.panel-heading button.accordion-toggle:focus {
   color: #333333;
   text-decoration: none;
 }
 
-.panel-heading .accordion-toggle .glyphicon {
+.panel-heading button.accordion-toggle .glyphicon {
   color: #999999;
 }
 
@@ -347,6 +347,27 @@ body {
   overflow: hidden;
 }
 
+.sensor-marker-wrap {
+  background: none;
+  border: 0;
+}
+
+.sensor-marker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  box-sizing: border-box;
+}
+
+.sensor-marker-selected {
+  box-shadow: 0 0 0 4px rgba(39, 128, 227, 0.55), 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
 .badge-online {
   background-color: #3fb618;
 }
@@ -415,7 +436,9 @@ body {
   text-decoration: none;
 }
 
-.panel {
+/* Card style for a bare `.panel` only; real Bootstrap panels (`panel panel-default`
+   etc.) keep Bootstrap's own styling, as in the legacy app. */
+.panel:not([class*='panel-']) {
   background: #ffffff;
   border: 1px solid #dddddd;
   border-radius: 0;
@@ -459,6 +482,88 @@ body {
   font-size: 15px;
   color: #333333;
   font-weight: 700;
+}
+
+/* Sensor form: segmented Indoor/Outdoor choice and the obfuscate option card */
+.field-title {
+  font-size: 15px;
+  color: #333333;
+  font-weight: 700;
+  text-align: left;
+}
+
+.choice-group {
+  display: flex;
+  gap: 10px;
+}
+
+.choice {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  margin: 0;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  background: #fff;
+  font-weight: 400;
+  color: #555555;
+  cursor: pointer;
+}
+
+.choice:hover {
+  border-color: #66afe9;
+}
+
+.choice:has(input:checked) {
+  border-color: #2c7be5;
+  background: #eaf2fd;
+  color: #1a4f9c;
+  font-weight: 600;
+}
+
+.choice input {
+  margin: 0;
+}
+
+.option-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  margin: 0 0 15px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  background: #fafafa;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.option-card:has(input:checked) {
+  border-color: #2c7be5;
+  background: #eaf2fd;
+}
+
+.option-card input {
+  margin: 3px 0 0;
+  flex-shrink: 0;
+}
+
+.option-card-title {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  color: #333333;
+}
+
+.option-card-text {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #777777;
 }
 
 .input {
@@ -777,14 +882,84 @@ span.sw-default-value-header {
   cursor: pointer;
 }
 
+/* Map on top, sensor list below, each in a padded card on a light page. */
+.sensors-page {
+  --sensors-top: 77px; /* sticky site header */
+  --sensors-pad: 28px;
+  min-height: calc(100vh - var(--sensors-top));
+  padding: var(--sensors-pad) 36px 40px;
+  background: #f7f8fa;
+}
+
+.has-sidebar .sensors-page {
+  --sensors-top: 0px; /* the top bar is hidden when the sidebar is shown */
+}
+
+.sensors-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
 .sensors-map-col {
-  padding-left: 0;
-  padding-right: 0;
+  position: relative;
+  height: 50vh;
+  min-height: 320px;
+  overflow: hidden;
+  border: 1px solid #e3e5ee;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 4px 20px rgba(24, 25, 34, 0.05);
+}
+
+.sensors-map-col .leaflet-tooltip {
+  font-size: 16px;
+  padding: 8px 12px;
 }
 
 .sensors-map-col .leaflet-map {
   height: 100%;
   min-height: 0;
+}
+
+.sensors-list-col {
+  min-width: 0;
+  padding: 8px 16px 24px;
+  overflow-x: auto;
+  border: 1px solid #e3e5ee;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 4px 20px rgba(24, 25, 34, 0.05);
+  font-size: 13px;
+}
+
+/* Keep each row on one line (action buttons side by side); the card scrolls
+   sideways if the table is still wider than the space. */
+.sensors-list-col th,
+.sensors-list-col td {
+  padding-left: 6px;
+  padding-right: 6px;
+  white-space: nowrap;
+}
+
+.sensors-list-col td.text-right .btn + .btn {
+  margin-left: 4px;
+}
+
+@media (max-width: 991px) {
+  .sensors-page {
+    padding: 16px 16px 28px;
+  }
+
+  .sensors-layout {
+    gap: 16px;
+  }
+
+  .sensors-map-col {
+    height: 320px;
+    min-height: 0;
+  }
 }
 
 /* Lightweight stand-in for angular-ui-bootstrap's $uibModal. */
@@ -1158,4 +1333,234 @@ span.sw-default-value-header {
     height: 72px;
     opacity: 0;
   }
+}
+
+/* —— angular-ui-bootstrap 1.3.3 datepicker / popup / position CSS (verbatim) —— */
+
+.uib-datepicker .uib-title {
+  width: 100%;
+}
+
+.uib-day button, .uib-month button, .uib-year button {
+  min-width: 100%;
+}
+
+.uib-left, .uib-right {
+  width: 100%
+}
+
+.uib-datepicker-popup.dropdown-menu {
+  display: block;
+  float: none;
+  margin: 0;
+}
+
+.uib-button-bar {
+  padding: 10px 9px 2px;
+}
+
+.uib-position-measure {
+  display: block !important;
+  visibility: hidden !important;
+  position: absolute !important;
+  top: -9999px !important;
+  left: -9999px !important;
+}
+
+/* —— Campaign Management (campaign-management.css, verbatim) —— */
+
+.campaign-list {
+    display: flex;
+    flex-direction: column;
+}
+
+@media(min-width: 700px) {
+    .campaign-list {
+        flex-direction: row;
+    }
+}
+@media(min-width: 1000px) {
+    .hacking-br {
+        display: none;
+    }
+}
+
+.campaign-list-id {
+    width: 75px;
+}
+
+.campaign-list-type {
+    width: 95px;
+}
+
+.campaign-list-state {
+    width: 145px;
+}
+
+.campaign-list-start {
+    width: 245px;
+}
+
+.campaign-list-end {
+    width: 245px;
+}
+
+.campaign-list-sensors {
+    width: 100px;
+}
+
+/* Spectrum monitor: time/map view toggle and H3 map view */
+.specmon-view-toggle {
+  margin: 8px 0;
+}
+
+.specmon-map-controls {
+  text-align: left;
+  padding: 4px 8px;
+}
+
+.specmon-map-controls .form-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.specmon-map-controls label {
+  margin: 0;
+}
+
+.specmon-map-controls .map-mhz {
+  width: 90px;
+}
+
+.specmon-map-window {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 8px;
+}
+
+.specmon-map-window .rzslider {
+  margin: 30px 0 10px 0;
+}
+
+.specmon-map-label {
+  font-weight: bold;
+  min-width: 7em;
+}
+
+.specmon-map-sensors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 0 8px 4px;
+}
+
+.specmon-map-sensors .checkbox-inline {
+  margin: 0;
+  padding-left: 0;
+}
+
+.specmon-map-sensors .checkbox-inline input {
+  position: static;
+  margin: 0 4px 0 0;
+}
+
+.specmon-map-sep {
+  color: #bbbbbb;
+}
+
+.specmon-map-note {
+  padding: 6px 10px;
+  margin-bottom: 6px;
+  font-size: 0.9em;
+}
+
+.specmon-map-loader {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  margin-left: -43px;
+  z-index: 1000;
+  background-color: rgba(255, 255, 255, 0.85);
+}
+
+.specmon-map-cell h4,
+.specmon-map-spectrum-title {
+  margin-top: 6px;
+}
+
+.specmon-map-cell th {
+  width: 40%;
+}
+
+.specmon-map-cell code {
+  font-size: 0.85em;
+}
+
+.h3-legend {
+  position: absolute;
+  left: 10px;
+  bottom: 22px;
+  z-index: 1000;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid #d0d0d0;
+  border-radius: 4px;
+  padding: 6px 10px;
+  font-size: 11px;
+  color: #333333;
+  width: 230px;
+  pointer-events: none;
+}
+
+.h3-legend-title {
+  font-weight: bold;
+  margin-bottom: 4px;
+}
+
+.h3-legend-bar {
+  height: 10px;
+  border-radius: 2px;
+}
+
+.h3-legend-ticks {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 2px;
+  color: #555555;
+}
+
+.h3-legend-key {
+  margin-top: 5px;
+  color: #555555;
+}
+
+.h3-legend-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 10px;
+  vertical-align: middle;
+  background: rgb(240, 59, 32);
+  border: 1px solid rgba(60, 60, 60, 0.35);
+}
+
+.h3-map .leaflet-tile-pane {
+  filter: grayscale(1) brightness(1.06) contrast(0.85);
+}
+
+.route-loading {
+  padding: 48px 24px;
+  text-align: center;
+  color: #697a8a;
+}
+
+/* Every map on the site uses the same grey base so markers and data stand out. */
+.leaflet-tile-pane {
+  filter: grayscale(0.9) saturate(0.4) contrast(0.88) brightness(1.06);
+}
+
+.leaflet-container {
+  background: #eff0f4;
 }

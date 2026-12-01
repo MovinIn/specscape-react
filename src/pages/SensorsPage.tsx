@@ -3,7 +3,10 @@ import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import type { ControllerInfo, Sensor, SensorStatusEntry } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
-import LeafletMap, { type MapMarker } from '../components/LeafletMap'
+import { EsLeafletMap, type MapSensor } from '../components/EsLeafletMap'
+
+const POLL_MS = 10_000
+const LIVE_POLL_MS = 2_000
 
 function coordsOf(s: Sensor): { lat: number; lon: number } | null {
   const lat = Number(s.position?.latitude ?? s.latitude ?? s.lat)
@@ -90,6 +93,13 @@ function LastStatusCell({ sensor }: { sensor: Sensor }) {
 }
 
 function PositionBadge({ sensor, short }: { sensor: Sensor; short?: boolean }) {
+  if (sensor.mobile) {
+    return (
+      <span className="label label-success" title="Live GPS position, updated every few seconds">
+        LIVE
+      </span>
+    )
+  }
   const indoor = Boolean(sensor.position?.indoor)
   if (short) return <span className="badge">{indoor ? 'IN' : 'OUT'}</span>
   return <span className="badge">{indoor ? 'INDOOR' : 'OUTDOOR'}</span>
@@ -127,10 +137,12 @@ export default function SensorsPage() {
     void load()
   }, [load])
 
+  // poll faster while a sensor reports a live GPS position, so its marker follows it
+  const anyMobile = sensors.some((s) => s.mobile)
   useEffect(() => {
-    const id = window.setInterval(() => void load(), 10_000)
+    const id = window.setInterval(() => void load(), anyMobile ? LIVE_POLL_MS : POLL_MS)
     return () => window.clearInterval(id)
-  }, [load])
+  }, [load, anyMobile])
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -149,17 +161,15 @@ export default function SensorsPage() {
     [filtered, user],
   )
 
-  const markers: MapMarker[] = useMemo(() => {
-    const out: MapMarker[] = []
+  const mapSensors: MapSensor[] = useMemo(() => {
+    const out: MapSensor[] = []
     for (const s of sensors) {
       const c = coordsOf(s)
       if (!c || s.serial === undefined) continue
+      // EsLeafletMap reads position.latitude/longitude
       out.push({
-        id: String(s.serial),
-        lat: c.lat,
-        lon: c.lon,
-        label: s.name ?? String(s.serial),
-        online: Boolean(s.sensing),
+        ...s,
+        position: { ...(s.position ?? {}), latitude: c.lat, longitude: c.lon },
       })
     }
     return out
@@ -170,23 +180,23 @@ export default function SensorsPage() {
     : undefined
 
   return (
-    <div className="container-fluid">
-      <div className="row">
-        <div
-          className="col-xs-4 col-md-5 sensors-map-col"
-          style={{ position: 'fixed', height: '100%' }}
-        >
-          <LeafletMap
-            markers={markers}
+    <div className="sensors-page">
+      <div className="sensors-layout">
+        <div className="sensors-map-col">
+          <EsLeafletMap
+            sensors={mapSensors}
+            scrolling
+            fitCluster
+            selectedSerial={selected ? String(selected.serial) : null}
             height="100%"
-            fitToMarkers
-            selectedId={selected?.serial !== undefined ? String(selected.serial) : undefined}
+            onSelect={(serial) => {
+              const found = sensors.find((s) => String(s.serial) === serial)
+              setSelected(found ?? null)
+            }}
           />
         </div>
 
-        <div className="col-xs-4 col-md-5" />
-
-        <div className="col-xs-8 col-md-7" style={{ zoom: 0.9 }}>
+        <div className="sensors-list-col">
           <div className="row">
             <div className="col-sm-9">
               <Link to="/sensors/add" className="btn btn-success btn-sm">
@@ -259,6 +269,14 @@ export default function SensorsPage() {
                                 title="Show Spectrum"
                               >
                                 <span className="glyphicon glyphicon-signal" />
+                              </Link>{' '}
+                              <Link
+                                to={`/spectrum-decoder?sensor=${s.serial}`}
+                                className="btn btn-xs"
+                                style={{ backgroundColor: '#7b3fb5', color: '#fff' }}
+                                title="Open Spectrum Decoder"
+                              >
+                                <span className="glyphicon glyphicon-headphones" />
                               </Link>
                             </td>
                           </tr>
@@ -297,13 +315,23 @@ export default function SensorsPage() {
                           <td onClick={() => setSelected(s)}>
                             <LastStatusCell sensor={s} />
                           </td>
-                          <td>
+                          <td className="text-right" style={{ whiteSpace: 'nowrap' }}>
                             <Link
                               to={`/specmon?sensor=${s.serial}`}
                               className="btn btn-primary btn-xs"
+                              title="Show Spectrum"
                             >
                               <span className="glyphicon glyphicon-signal" />
                               &nbsp;Spectrum
+                            </Link>{' '}
+                            <Link
+                              to={`/spectrum-decoder?sensor=${s.serial}`}
+                              className="btn btn-xs"
+                              style={{ backgroundColor: '#7b3fb5', color: '#fff' }}
+                              title="Open Spectrum Decoder"
+                            >
+                              <span className="glyphicon glyphicon-headphones" />
+                              &nbsp;Decoder
                             </Link>
                           </td>
                         </tr>
@@ -363,6 +391,14 @@ export default function SensorsPage() {
                             title="Show Spectrum"
                           >
                             <span className="glyphicon glyphicon-signal" />
+                          </Link>{' '}
+                          <Link
+                            to={`/spectrum-decoder?sensor=${s.serial}`}
+                            className="btn btn-xs"
+                            style={{ backgroundColor: '#7b3fb5', color: '#fff' }}
+                            title="Open Spectrum Decoder"
+                          >
+                            <span className="glyphicon glyphicon-headphones" />
                           </Link>
                         </td>
                       </tr>

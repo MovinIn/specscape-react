@@ -1,7 +1,6 @@
-import { NavLink, Link } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
-import { researchTools } from '../config/navigation'
 
 const resources = [
   ['/api-spec', 'API documentation'],
@@ -18,14 +17,15 @@ const aboutLinks = [
   ['/privacy-policy', 'Privacy policy'],
 ]
 const adminLinks = [
-  ['/campaign-management', 'Campaign management'],
+  ['/experiment-scheduling', 'Experiment scheduling'],
   ['/sensor-application-list', 'Sponsoring requests'],
   ['/sensor-application-statistics', 'Sponsoring statistics'],
   ['/spectrum-decoder-status', 'Signaling status'],
+  ['/admin/users', 'Users'],
 ]
 
 export function Navbar() {
-  const { authenticated, isAdmin, user } = useAuth()
+  const { authenticated, isAdmin, loading, user } = useAuth()
   const [menu, setMenu] = useState<string | null>(null)
   const [mobile, setMobile] = useState(false)
   const ref = useRef<HTMLElement>(null)
@@ -48,22 +48,17 @@ export function Navbar() {
     <a href="#main-content" className="skip-link">Skip to content</a>
     <div className="header-inner">
       <Link to="/" className="brand" aria-label="SpecScape home"><img className="brand-mark" src="/images/specscape-globe-logo-cropped.png" alt="" width={44} height={44} /><span>Spec<span className="brand-accent">Scape</span></span></Link>
-      <button className="mobile-nav-toggle" aria-label="Toggle navigation" aria-expanded={mobile} aria-controls="workspace-navigation" onClick={() => setMobile(!mobile)}><i className="fa-solid fa-bars" aria-hidden="true" /></button>
-      <div className={`header-actions${mobile ? ' mobile-open' : ''}`}>
-        {dropdown('resources', 'Resources', resources)}
-        {dropdown('about', 'About', aboutLinks)}
+      {authenticated && <button className="mobile-nav-toggle" aria-label="Toggle navigation" aria-expanded={mobile} aria-controls="header-actions" onClick={() => setMobile(!mobile)}><i className="fa-solid fa-bars" aria-hidden="true" /></button>}
+      <div id="header-actions" className={`header-actions${mobile ? ' mobile-open' : ''}`}>
+        {authenticated && dropdown('resources', 'Resources', resources)}
+        {authenticated && dropdown('about', 'About', aboutLinks)}
         {isAdmin && dropdown('admin', 'Administration', adminLinks)}
-        {dropdown('personal', authenticated ? user?.username ?? 'My account' : 'Personal', [
+        {authenticated && dropdown('personal', user?.username ?? 'My account', [
           ['/sensors', 'My sensors'], ['/contribute', 'My contributions'], ['/join', 'Host a sensor'], ['/sensor-setup', 'Sensor setup'], ['/sensor-token', 'Registration token'],
-          ...(authenticated ? [['/account/edit', 'Account settings'], ['/logout', 'Sign out']] : [['/account/register', 'Create account']]),
+          ['/account/edit', 'Account settings'], ['/logout', 'Sign out'],
         ])}
-        {!authenticated && <Link to="/login" className="btn btn-primary sign-in">Sign in <i className="fa-solid fa-arrow-right" aria-hidden="true" /></Link>}
+        {!loading && !authenticated && <Link to="/login" className="btn btn-primary sign-in">Sign in <i className="fa-solid fa-arrow-right" aria-hidden="true" /></Link>}
       </div>
     </div>
-    <nav id="workspace-navigation" aria-label="Research tools" className={`tool-nav${mobile ? ' mobile-open' : ''}`}>
-      <div className="tool-nav-inner"><NavLink to="/" end><i className="fa-solid fa-border-all" aria-hidden="true" /> Overview</NavLink>
-        {researchTools.map(tool => <NavLink key={tool.to} to={tool.to}><i className={`fa-solid fa-${tool.icon}`} aria-hidden="true" />{tool.title}</NavLink>)}
-      </div>
-    </nav>
   </header>
 }

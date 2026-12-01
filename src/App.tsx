@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
-import { AuthProvider } from './auth/AuthContext'
+import { AuthProvider, useAuth } from './auth/AuthContext'
 import { RequireAdmin, RequireAuth } from './auth/RequireAuth'
 import { NotifierProvider } from './components/Notifier'
 import { Layout } from './layout/Layout'
@@ -34,9 +34,10 @@ const RankingPage = lazy(() => import('./pages/RankingPage'))
 const IqDatasetsPage = lazy(() => import('./pages/IqDatasetsPage'))
 const SpectrumDecoderPage = lazy(() => import('./pages/SpectrumDecoderPage'))
 const StreamingStatusPage = lazy(() => import('./pages/StreamingStatusPage'))
-const CampaignPage = lazy(() => import('./pages/CampaignPage'))
+const ExperimentSchedulingPage = lazy(() => import('./pages/ExperimentSchedulingPage'))
 const SponsoringListPage = lazy(() => import('./pages/SponsoringListPage'))
 const SponsoringStatsPage = lazy(() => import('./pages/SponsoringStatsPage'))
+const AdminUsersPage = lazy(() => import('./pages/AdminUsersPage'))
 const SponsoringApplicationPage = lazy(
   () => import('./pages/SponsoringApplicationPage'),
 )
@@ -45,12 +46,19 @@ function Fallback() {
   return <div className="loading-screen">Loading…</div>
 }
 
+function HomeRoute() {
+  const { authenticated, loading } = useAuth()
+  if (loading) return <Fallback />
+  if (authenticated) return <Navigate to="/sensors" replace />
+  return <LandingPage />
+}
+
 function AppRoutes() {
   return (
     <Suspense fallback={<Fallback />}>
       <Routes>
         <Route element={<Layout />}>
-          <Route index element={<LandingPage />} />
+          <Route index element={<HomeRoute />} />
 
           <Route path="contribute" element={<ContributePage />} />
           <Route path="faq" element={<FaqPage />} />
@@ -159,12 +167,14 @@ function AppRoutes() {
               </RequireAdmin>
             }
           />
+          {/* Campaigns were replaced by experiment scheduling; keep old links working. */}
+          <Route path="campaign-management" element={<Navigate to="/experiment-scheduling" replace />} />
           <Route
-            path="campaign-management"
+            path="experiment-scheduling"
             element={
-              <RequireAdmin>
-                <CampaignPage />
-              </RequireAdmin>
+              <RequireAuth>
+                <ExperimentSchedulingPage />
+              </RequireAuth>
             }
           />
           <Route
@@ -180,6 +190,14 @@ function AppRoutes() {
             element={
               <RequireAdmin>
                 <SponsoringStatsPage />
+              </RequireAdmin>
+            }
+          />
+          <Route
+            path="admin/users"
+            element={
+              <RequireAdmin>
+                <AdminUsersPage />
               </RequireAdmin>
             }
           />

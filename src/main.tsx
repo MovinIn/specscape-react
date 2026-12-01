@@ -5,6 +5,8 @@ import './bootstrap/index.scss'
 import './index.css'
 import 'leaflet/dist/leaflet.css'
 import './redesign.css'
+import './sidebar.css'
+import './workspace.css'
 import App from './App.tsx'
 
 createRoot(document.getElementById('root')!).render(

@@ -1,8 +1,9 @@
 import { PageHeader } from '../components/PageHeader'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import type { AggregatedSpectrum, Sensor } from '../api/types'
+import { sensorCluster } from '../lib/sensorGeo'
 import { useAuth } from '../auth/AuthContext'
 import LeafletMap, { type MapMarker } from '../components/LeafletMap'
 import { EsBarPlot } from '../components/specmon/EsBarPlot'
@@ -73,17 +74,46 @@ const FREQ_RESOLUTIONS = [10_000, 100_000, 1_000_000, 10_000_000, 100_000_000]
 const YLIM: [number, number] = [0, 60]
 /** Fixed SNR threshold above which a channel counts as occupied (occupancy.js). */
 const OCCUPANCY_THRESHOLD_DB = 15
+// Loaded on first use: h3-js reserves 32 MB of memory as soon as it is imported,
+// which time-view users shouldn't pay for.
+const SpecMonMapView = lazy(() =>
+  import('../components/specmon/SpecMonMapView').then((m) => ({ default: m.SpecMonMapView })),
+)
+
+/** Synthetic map data is centred here when the sensor has no position (demo-zurich). */
+const DEFAULT_MAP_CENTER: [number, number] = [47.3769, 8.5417]
+
+
+type SpecMonView = 'time' | 'map'
 
 export default function SpecMonPage() {
   const { user, isAdmin } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
 
   const [allSensors, setAllSensors] = useState<Sensor[]>([])
+  /** Sensors used to place the spatial view; null until the catalog has loaded. */
+  const [centerSensors, setCenterSensors] = useState<Sensor[] | null>(null)
   const [sensor, setSensor] = useState<{ serial: string; name: string; uid?: string }>({
     serial: searchParams.get('sensor') ?? '',
     name: '',
   })
   const [senSelDialog, setSenSelDialog] = useState(false)
+  // The URL is the source of truth for the view, so sidebar links between the
+  // time and map views (same route, different query) switch the page.
+  const view: SpecMonView = searchParams.get('view') === 'map' ? 'map' : 'time'
+  const setView = useCallback(
+    (next: SpecMonView) =>
+      setSearchParams(
+        (prev) => {
+          const params = new URLSearchParams(prev)
+          if (next === 'map') params.set('view', 'map')
+          else params.delete('view')
+          return params
+        },
+        { replace: true },
+      ),
+    [setSearchParams],
+  )
 
   const [startTime, setStartTime] = useState(() => new Date(Date.now() - 3600_000))
   const [aggFun, setAggFun] = useState<'AVG' | 'MAX'>('AVG')
@@ -102,18 +132,20 @@ export default function SpecMonPage() {
   /** The last /spectrum/aggregated response, with its own start/resolution. */
   const [spec, setSpec] = useState<(WaterfallData & { bands?: AggregatedSpectrum['bands'] }) | null>(null)
   const matrix: SpectrumMatrix | null = spec?.values ?? null
-  const [barPlotData, setBarPlotData] = useState<RowData | null>(null)
   /** Plot area in pixels, reported by the waterfall; drives the zoom resolution. */
   const [maxNumVals, setMaxNumVals] = useState<[number, number]>([768, 60])
   const [colorprops, setColorprops] = useState({ median: -5000, high: 4000 })
 
   const [showBarplot, setShowBarplot] = useState(true)
-  const [showOccupancy, setShowOccupancy] = useState(true)
+  const [showOccupancy, setShowOccupancy] = useState(false)
   const [selFreq, setSelFreq] = useState<number | null>(null)
   const [selSnr, setSelSnr] = useState<number | null>(null)
   const [selTime, setSelTime] = useState<Date | null>(null)
 
   const occRef = useRef<HTMLCanvasElement>(null)
+
+  // Track whether we've already done the initial auto-load so we don't repeat it.
+  const autoLoadedRef = useRef(false)
 
   // Load the sensor catalog once, mirroring sen-time-select's initial fetch.
   useEffect(() => {
@@ -124,6 +156,14 @@ export default function SpecMonPage() {
         if (cancelled) return
         const sensors = Array.isArray(list) ? list : []
         setAllSensors(sensors)
+        // The public network list is the fallback when the catalog has no positions.
+        let forCenter = sensors
+        if (!sensorCluster(sensors)) {
+          const stats = await api.getStats().catch(() => null)
+          forCenter = Array.isArray(stats?.sensors) ? stats.sensors : []
+        }
+        if (cancelled) return
+        setCenterSensors(forCenter)
 
         const paramSerial = searchParams.get('sensor')
         let picked = sensors.find((s) => String(s.serial) === paramSerial)
@@ -137,6 +177,7 @@ export default function SpecMonPage() {
           })
         }
       } catch {
+        if (!cancelled) setCenterSensors([])
         setStatusMessage('Could not load sensor list')
         setIsError(true)
       }
@@ -166,8 +207,6 @@ export default function SpecMonPage() {
       const fr = opts?.freqRes ?? freqRes
       const maxTime = opts?.maxTime ?? new Date(st.getTime() + 3600_000)
 
-      // legacy updateSelection clears the bar plot while fetching
-      setBarPlotData(null)
       setLoading(true)
       setIsError(false)
       setStatusMessage('')
@@ -230,6 +269,26 @@ export default function SpecMonPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveMode, loading])
 
+  /** SNR graph: per-frequency mean over every time row in the waterfall's window. */
+  const barPlotData: RowData | null = useMemo(() => {
+    if (!spec || !matrix) return null
+    const nFreq = matrix[0]?.length ?? 0
+    const values: (number | null)[] = []
+    for (let f = 0; f < nFreq; f++) {
+      let sum = 0
+      let n = 0
+      for (const row of matrix) {
+        const v = row[f]
+        if (typeof v === 'number' && Number.isFinite(v)) {
+          sum += v
+          n++
+        }
+      }
+      values.push(n ? sum / n : null)
+    }
+    return { startFreq: spec.startFreq, maxFreq: spec.maxFreq, freqRes: spec.freqRes, values }
+  }, [spec, matrix])
+
   const occupancy = useMemo(
     () => (matrix ? occupancyPercents(matrix, OCCUPANCY_THRESHOLD_DB) : null),
     [matrix],
@@ -240,11 +299,31 @@ export default function SpecMonPage() {
     drawOccupancy(occRef.current, occupancy)
   }, [occupancy, showOccupancy])
 
+  // Keep ?sensor= in step with the selection. Only touches the URL when it
+  // differs, so it can't overwrite a navigation that is already under way.
   useEffect(() => {
     setSearchParams(
-      sensor.serial ? { sensor: sensor.serial } : {},
+      (prev) => {
+        if ((prev.get('sensor') ?? '') === (sensor.serial ?? '')) return prev
+        const params = new URLSearchParams(prev)
+        if (sensor.serial) params.set('sensor', sensor.serial)
+        else params.delete('sensor')
+        return params
+      },
       { replace: true },
     )
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sensor.serial])
+
+  useEffect(() => {
+    if (view === 'map') setLiveMode(false)
+  }, [view])
+
+  // Auto-load the plot once the sensor serial is first resolved (e.g. from the URL ?sensor= param).
+  useEffect(() => {
+    if (!sensor.serial || autoLoadedRef.current) return
+    autoLoadedRef.current = true
+    void load({ startFreq: 0, maxFreq: 11_900_000_000, freqRes: 10_000_000 })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sensor.serial])
 
@@ -352,192 +431,207 @@ export default function SpecMonPage() {
     return out
   }, [allSensors])
 
+  // The spatial view opens where the data is, not on the selected sensor.
+  const mapCenter: [number, number] = useMemo(
+    () => (centerSensors && sensorCluster(centerSensors, { preferOnline: true })?.center) || DEFAULT_MAP_CENTER,
+    [centerSensors],
+  )
+
+  const viewToggle = (
+    <div className="ws-segmented" role="group" aria-label="Spectrum view">
+      <button type="button" aria-pressed={view === 'time'} onClick={() => setView('time')}>
+        <i className="fa-solid fa-clock" aria-hidden="true" /> Time view
+      </button>
+      <button type="button" aria-pressed={view === 'map'} onClick={() => setView('map')}>
+        <i className="fa-solid fa-layer-group" aria-hidden="true" /> Map view
+      </button>
+    </div>
+  )
+
+  if (view === 'map') {
+    return (
+      <div className="page-full specmon-page">
+        <PageHeader
+          eyebrow="Workspace"
+          title="Spatial view"
+          lead="Aggregate spectrum measurements from geo-tagged sensors on an H3 grid."
+          actions={viewToggle}
+        />
+        {/* Wait for the sensor list so the map opens on the data, not on the default. */}
+        {centerSensors === null ? (
+          <div className="es-loader" />
+        ) : (
+          <Suspense fallback={<div className="es-loader" />}>
+            <SpecMonMapView center={mapCenter} occupancyThresholdDb={OCCUPANCY_THRESHOLD_DB} />
+          </Suspense>
+        )}
+      </div>
+    )
+  }
+
+  const navButton = (title: string, icon: string, onClick: () => void, disabled = false) => (
+    <button type="button" className="ws-icon-btn" title={title} aria-label={title} disabled={disabled} onClick={onClick}>
+      <i className={`fa-solid fa-${icon}`} aria-hidden="true" />
+    </button>
+  )
+
   return (
-    <div className="container-fluid research-workbench">
-      <PageHeader title="Spectrum Monitor" lead="Select a sensor to explore live and historical spectrum measurements." />
-      <div className="row">
-        <div className="col-sm-12">
-          {/* controls: sensor/date/time + zoom/aggregation/live-mode bars */}
-          <div className="es-center">
-            <div className="es-sbar">
-              <button
-                type="button"
-                className="btn btn-sm es-left-btn btn-primary"
-                style={{ marginTop: 7 }}
-                title="Toggle Help"
-                onClick={() => setHelpOpen((v) => !v)}
-              >
-                <i className="glyphicon glyphicon-question-sign" />
-              </button>
+    <div className="page-full specmon-page">
+      <PageHeader
+        eyebrow="Workspace"
+        title="Spectrum Monitor"
+        lead="Explore live and historical spectrum measurements as a waterfall, with the spectrum at any minute below."
+        actions={viewToggle}
+      />
 
-              <form className="form form-inline es-sbar" style={{ display: 'inline-flex', flexWrap: 'wrap' }}>
-                <label htmlFor="es-vals-sen">Sensor Name</label>
-                <div className="input-group input-group-sm">
-                  <input
-                    id="es-vals-sen"
-                    className="form-control input-sm"
-                    list="specmon-sensors"
-                    value={sensor.name}
-                    onChange={(e) => {
-                      const name = e.target.value
-                      const found = allSensors.find((s) => s.name === name)
-                      setSensor(
-                        found
-                          ? { serial: String(found.serial ?? ''), name: found.name ?? '', uid: found.uid }
-                          : { ...sensor, name },
-                      )
-                    }}
-                    title="Select a sensor by typing its name in the field or click the button to open a map"
-                  />
-                  <datalist id="specmon-sensors">
-                    {sensorOptions(allSensors).map((s) => (
-                      <option key={s.id} value={allSensors.find((a) => String(a.serial) === s.id)?.name ?? s.label} />
-                    ))}
-                  </datalist>
-                  <span className="input-group-btn">
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-default"
-                      onClick={() => setSenSelDialog(true)}
-                    >
-                      <i className="glyphicon glyphicon-map-marker" />
-                    </button>
-                  </span>
-                </div>
-                {' | '}
-                <label htmlFor="es-date">Date</label>
-                <div className="input-group input-group-sm">
-                  <input
-                    id="es-date"
-                    type="date"
-                    className="form-control"
-                    value={startTime.toISOString().slice(0, 10)}
-                    onChange={(e) => {
-                      const [y, m, d] = e.target.value.split('-').map(Number)
-                      const next = new Date(startTime)
-                      next.setFullYear(y, m - 1, d)
-                      setStartTime(next)
-                    }}
-                  />
-                </div>
-                {' | '}
-                <label>Start Time</label>
-                <div className="input-group input-group-sm">
-                  <input
-                    type="time"
-                    className="form-control"
-                    value={`${String(startTime.getHours()).padStart(2, '0')}:${String(startTime.getMinutes()).padStart(2, '0')}`}
-                    onChange={(e) => {
-                      const [h, m] = e.target.value.split(':').map(Number)
-                      const next = new Date(startTime)
-                      next.setHours(h, m, 0, 0)
-                      setStartTime(next)
-                    }}
-                  />
-                </div>
-              </form>
-            </div>
-
-            <div className="es-sbar">
-              <form className="form form-inline esStatusBar">
-                <button
-                  type="button"
-                  disabled={!showZoomOut}
-                  className="btn btn-sm es-left-btn"
-                  title="Zoom Out"
-                  onClick={onZoomOut}
-                >
-                  <i className="glyphicon glyphicon-zoom-out" />
-                </button>
-                <button
-                  type="button"
-                  disabled={!canZoomIn()}
-                  className="btn btn-sm es-left-btn"
-                  title="Zoom In"
-                  onClick={onZoomIn}
-                >
-                  <i className="glyphicon glyphicon-zoom-in" />
-                </button>
-                <button
-                  type="button"
-                  disabled={!showZoomOut}
-                  className="btn btn-sm es-left-btn"
-                  title="-freq"
-                  onClick={() => freqShift(-1)}
-                >
-                  <i className="glyphicon glyphicon-chevron-left" />
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm es-left-btn"
-                  title="-1h"
-                  onClick={() => load({ startTime: new Date(startTime.getTime() - 3600_000) })}
-                >
-                  <i className="glyphicon glyphicon-chevron-down" />
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm es-left-btn"
-                  title="+1h"
-                  onClick={() => load({ startTime: new Date(startTime.getTime() + 3600_000) })}
-                >
-                  <i className="glyphicon glyphicon-chevron-up" />
-                </button>
-                <button
-                  type="button"
-                  disabled={!showZoomOut}
-                  className="btn btn-sm es-left-btn"
-                  title="+freq"
-                  onClick={() => freqShift(1)}
-                >
-                  <i className="glyphicon glyphicon-chevron-right" />
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm es-left-btn btn-danger"
-                  title="Reset Plot"
-                  onClick={resetPlot}
-                >
-                  <i className="glyphicon glyphicon-repeat" />
-                  &nbsp;Reset Plot
-                </button>
-
-                {loading && <div className="es-loader pull-left" />}
-
-                <label htmlFor="esHeatAggregateFun">Aggregation</label>
-                <select
-                  id="esHeatAggregateFun"
+      <div className="ws-stack">
+        {/* controls: sensor/date/time + navigation/aggregation/live mode */}
+        <section className="ws-card specmon-controls" aria-label="Plot controls">
+          <form className="specmon-controls-row" onSubmit={(e) => e.preventDefault()}>
+            <div className="ws-field specmon-sensor-field">
+              <label className="ws-field-label" htmlFor="es-vals-sen">Sensor</label>
+              <div className="input-group input-group-sm">
+                <input
+                  id="es-vals-sen"
                   className="form-control input-sm"
-                  value={aggFun}
-                  onChange={(e) => setAggFun(e.target.value as 'AVG' | 'MAX')}
-                >
-                  <option value="AVG">AVG</option>
-                  <option value="MAX">MAX</option>
-                </select>
-
-                <button
-                  type="button"
-                  className={`btn btn-sm ${liveMode ? 'btn-danger' : 'btn-primary'}`}
-                  onClick={() => setLiveMode((v) => !v)}
-                >
-                  {liveMode ? 'Stop Live Reload' : 'Start Live Reload'}
-                </button>
-                {!liveMode && (
+                  list="specmon-sensors"
+                  value={sensor.name}
+                  onChange={(e) => {
+                    const name = e.target.value
+                    const found = allSensors.find((s) => s.name === name)
+                    setSensor(
+                      found
+                        ? { serial: String(found.serial ?? ''), name: found.name ?? '', uid: found.uid }
+                        : { ...sensor, name },
+                    )
+                  }}
+                  title="Select a sensor by typing its name in the field or click the button to open a map"
+                />
+                <datalist id="specmon-sensors">
+                  {sensorOptions(allSensors).map((s) => (
+                    <option key={s.id} value={allSensors.find((a) => String(a.serial) === s.id)?.name ?? s.label} />
+                  ))}
+                </datalist>
+                <span className="input-group-btn">
                   <button
                     type="button"
-                    className="btn btn-sm btn-success"
-                    disabled={loading}
-                    onClick={() => load()}
+                    className="btn btn-sm btn-default"
+                    title="Pick a sensor on the map"
+                    aria-label="Pick a sensor on the map"
+                    onClick={() => setSenSelDialog(true)}
                   >
-                    Reload
+                    <i className="fa-solid fa-location-dot" aria-hidden="true" />
                   </button>
-                )}
-              </form>
+                </span>
+              </div>
             </div>
-          </div>
+            <div className="ws-field">
+              <label className="ws-field-label" htmlFor="es-date">Date</label>
+              <input
+                id="es-date"
+                type="date"
+                className="form-control input-sm"
+                value={startTime.toISOString().slice(0, 10)}
+                onChange={(e) => {
+                  const [y, m, d] = e.target.value.split('-').map(Number)
+                  const next = new Date(startTime)
+                  next.setFullYear(y, m - 1, d)
+                  setStartTime(next)
+                }}
+              />
+            </div>
+            <div className="ws-field">
+              <label className="ws-field-label" htmlFor="es-start-time">Start time</label>
+              <input
+                id="es-start-time"
+                type="time"
+                className="form-control input-sm"
+                value={`${String(startTime.getHours()).padStart(2, '0')}:${String(startTime.getMinutes()).padStart(2, '0')}`}
+                onChange={(e) => {
+                  const [h, m] = e.target.value.split(':').map(Number)
+                  const next = new Date(startTime)
+                  next.setHours(h, m, 0, 0)
+                  setStartTime(next)
+                }}
+              />
+            </div>
+            <div className="ws-field">
+              <span className="ws-field-label" id="es-agg-label">Aggregation</span>
+              <div className="ws-segmented" role="group" aria-labelledby="es-agg-label">
+                {(['AVG', 'MAX'] as const).map((f) => (
+                  <button key={f} type="button" aria-pressed={aggFun === f} onClick={() => setAggFun(f)}>
+                    {f === 'AVG' ? 'Average' : 'Maximum'}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="ws-spacer" />
+            <div className="specmon-run">
+              {loading && <span className="specmon-loading" role="status"><i className="fa-solid fa-circle-notch fa-spin" aria-hidden="true" /> Loading</span>}
+              {!liveMode && (
+                <button type="button" className="btn btn-default btn-sm" disabled={loading} onClick={() => load()}>
+                  <i className="fa-solid fa-rotate-right" aria-hidden="true" /> Reload
+                </button>
+              )}
+              <button
+                type="button"
+                className={`btn btn-sm ${liveMode ? 'btn-danger' : 'btn-primary'}`}
+                aria-pressed={liveMode}
+                onClick={() => setLiveMode((v) => !v)}
+              >
+                <i className={`fa-solid fa-${liveMode ? 'stop' : 'play'}`} aria-hidden="true" /> {liveMode ? 'Stop live' : 'Go live'}
+              </button>
+            </div>
+          </form>
 
-          {/* waterfall */}
-          <div style={{ width: '100%', textAlign: 'center' }}>
+          <div className="specmon-controls-row specmon-nav">
+            <div className="specmon-nav-group" role="group" aria-label="Zoom">
+              {navButton('Zoom out', 'magnifying-glass-minus', onZoomOut, !showZoomOut)}
+              {navButton('Zoom in', 'magnifying-glass-plus', onZoomIn, !canZoomIn())}
+            </div>
+            <div className="specmon-nav-group" role="group" aria-label="Pan">
+              {navButton('Lower frequencies', 'arrow-left', () => freqShift(-1), !showZoomOut)}
+              {navButton('One hour earlier', 'arrow-down', () => load({ startTime: new Date(startTime.getTime() - 3600_000) }))}
+              {navButton('One hour later', 'arrow-up', () => load({ startTime: new Date(startTime.getTime() + 3600_000) }))}
+              {navButton('Higher frequencies', 'arrow-right', () => freqShift(1), !showZoomOut)}
+            </div>
+            <button type="button" className="btn btn-default btn-sm" onClick={resetPlot}>
+              <i className="fa-solid fa-arrows-rotate" aria-hidden="true" /> Reset view
+            </button>
+            <span className="specmon-hint">
+              Drag to pan · Shift+drag to zoom a range · Ctrl+scroll to zoom
+            </span>
+            <div className="ws-spacer" />
+            <button
+              type="button"
+              className="ws-icon-btn"
+              title="Help"
+              aria-label="Help"
+              aria-expanded={helpOpen}
+              onClick={() => setHelpOpen((v) => !v)}
+            >
+              <i className="fa-solid fa-circle-question" aria-hidden="true" />
+            </button>
+          </div>
+        </section>
+
+        <section className="ws-card" aria-label="Waterfall">
+          <header className="ws-card-header">
+            <div className="ws-card-title">
+              <div>
+                <h2>Waterfall</h2>
+                <p>{statusMessage || 'Hover the plot to inspect a value.'}</p>
+              </div>
+            </div>
+            <dl className="specmon-readout">
+              <div><dt title="Time it took to query data from server">Retrieval</dt><dd>{retrievalMs} ms</dd></div>
+              <div><dt>Resolution</dt><dd>{formatHz(freqRes)}</dd></div>
+              <div><dt>Time</dt><dd>{selTime ? printDate(selTime) : '—'}</dd></div>
+              <div><dt>Frequency</dt><dd>{selFreq != null ? formatHz(selFreq) : '—'}</dd></div>
+              <div><dt>SNR</dt><dd>{selSnr != null ? `${selSnr.toFixed(1)} dB` : '—'}</dd></div>
+            </dl>
+          </header>
+          <div className="ws-card-body specmon-waterfall">
             <EsWaterfall
               data={spec}
               bands={spec?.bands ?? null}
@@ -554,121 +648,100 @@ export default function SpecMonPage() {
                 setSelTime(sel?.time ?? null)
                 setSelSnr(sel?.snr ?? null)
               }}
-              onRowData={setBarPlotData}
               onZoom={onZoom}
               onBboxChange={onBboxChange}
               onMaxNumVals={setMaxNumVals}
             />
           </div>
+        </section>
 
-          {/* status bar */}
-          <div className="es-sbar">
-            <div className="es-msgbox pull-left">{statusMessage}</div>
-            <span title="Time it took to query data from server">Retrieval Time</span>
-            <span className="es-sbar-val">{retrievalMs}ms</span>
-            Resolution: <span className="es-sbar-val">{formatHz(freqRes)}</span>
-            Time{' '}
-            <span className="es-sbar-val">
-              {selTime ? printDate(selTime) : '—'}
-            </span>
-            Frequency <span className="es-sbar-val" style={{ width: '6em' }}>{selFreq != null ? formatHz(selFreq) : '—'}</span>
-            SNR <span className="es-sbar-val" style={{ width: '4.5em' }}>{selSnr != null ? `${selSnr.toFixed(1)}dB` : '—'}</span>
-          </div>
+        <section className="ws-card" aria-label="Spectrum">
+          <header className="ws-card-header">
+            <div className="ws-card-title">
+              <div>
+                <h2>Spectrum</h2>
+                <p>SNR across frequency for the minute under the cursor.</p>
+              </div>
+            </div>
+            <button type="button" className="btn btn-default btn-sm" aria-expanded={showBarplot} onClick={() => setShowBarplot((v) => !v)}>
+              {showBarplot ? 'Hide' : 'Show'}
+            </button>
+          </header>
+          {showBarplot && (
+            <div className="ws-card-body">
+              <EsBarPlot
+                data={barPlotData}
+                ylim={YLIM}
+                selFreq={selFreq}
+                onSelect={(freq, value) => {
+                  setSelFreq(freq)
+                  setSelSnr(value)
+                }}
+              />
+            </div>
+          )}
+        </section>
 
-          <button
-            type="button"
-            className="btn btn-sm pull-right"
-            onClick={() => setShowOccupancy((v) => !v)}
-          >
-            {showOccupancy ? 'Hide' : 'Show'} Occupancy
-          </button>
+        <section className="ws-card" aria-label="Occupancy">
+          <header className="ws-card-header">
+            <div className="ws-card-title">
+              <div>
+                <h2>Occupancy</h2>
+                <p>
+                  {occupancy
+                    ? `Total band occupancy ${(occupancy.reduce((a, b) => a + b, 0) / occupancy.length).toFixed(2)}%`
+                    : 'Share of time each frequency is above the threshold.'}
+                </p>
+              </div>
+            </div>
+            <button type="button" className="btn btn-default btn-sm" aria-expanded={showOccupancy} onClick={() => setShowOccupancy((v) => !v)}>
+              {showOccupancy ? 'Hide' : 'Show'}
+            </button>
+          </header>
           {showOccupancy && (
-            <div className="panel">
-              <h4 style={{ textAlign: 'center', marginTop: 0 }}>Occupancy</h4>
+            <div className="ws-card-body">
               {occupancy ? (
-                <>
-                  <canvas ref={occRef} style={{ width: '100%', height: 150, display: 'block' }} />
-                  <p
-                    className="muted"
-                    style={{ textAlign: 'center', fontSize: '0.85em' }}
-                  >
-                    total Frequency Band Occupancy:{' '}
-                    {(
-                      occupancy.reduce((a, b) => a + b, 0) / occupancy.length
-                    ).toFixed(2)}
-                    %
-                  </p>
-                </>
+                <canvas ref={occRef} style={{ width: '100%', height: 150, display: 'block' }} />
               ) : (
-                <p className="muted">Occupancy appears after a spectrum fetch.</p>
+                <p className="muted" style={{ margin: 0 }}>Occupancy appears after a spectrum fetch.</p>
               )}
             </div>
           )}
-
-          <button
-            type="button"
-            className="btn btn-sm pull-right"
-            onClick={() => setShowBarplot((v) => !v)}
-          >
-            {showBarplot ? 'Hide' : 'Show'} Spectrum
-          </button>
-          {showBarplot && (
-            <EsBarPlot
-              data={barPlotData}
-              ylim={YLIM}
-              selFreq={selFreq}
-              onSelect={(freq, value) => {
-                setSelFreq(freq)
-                setSelSnr(value)
-              }}
-            />
-          )}
-        </div>
+        </section>
       </div>
 
       {senSelDialog && (
-        <div
-          style={{ top: '25%', left: '50%', position: 'absolute', zIndex: 1000 }}
-        >
-          <div
-            className="text-left well"
-            style={{ position: 'relative', width: 600, marginLeft: -300, marginTop: -200 }}
-          >
-            <h3 className="modal-title">Select Sensor</h3>
-            <p>Select a marker from the map and click ok</p>
-            <div className="row">
-              <div className="col-sm-12">
-                <LeafletMap
-                  markers={markers}
-                  fitToMarkers
-                  height={320}
-                  onMarkerClick={(m) => {
-                    const found = allSensors.find((s) => String(s.serial) === String(m.id))
-                    if (found) {
-                      setSensor({
-                        serial: String(found.serial ?? ''),
-                        name: found.name ?? '',
-                        uid: found.uid,
-                      })
-                    }
-                  }}
-                />
-              </div>
+        <div className="modal-backdrop-custom" onClick={() => setSenSelDialog(false)}>
+          <div className="modal-dialog-custom" role="dialog" aria-modal="true" aria-labelledby="specmon-pick-title" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3 className="modal-title" id="specmon-pick-title">Select a sensor</h3>
             </div>
-            <div className="text-right" style={{ marginTop: 10 }}>
-              <button
-                type="button"
-                className="btn btn-danger"
-                onClick={() => setSenSelDialog(false)}
-              >
+            <div className="modal-body">
+              <p className="muted" style={{ marginTop: 0 }}>
+                Click a marker to choose it{sensor.name ? <> — currently <strong>{sensor.name}</strong></> : null}.
+              </p>
+              <LeafletMap
+                markers={markers}
+                fitToMarkers
+                height={360}
+                onMarkerClick={(m) => {
+                  const found = allSensors.find((s) => String(s.serial) === String(m.id))
+                  if (found) {
+                    setSensor({
+                      serial: String(found.serial ?? ''),
+                      name: found.name ?? '',
+                      uid: found.uid,
+                    })
+                  }
+                }}
+              />
+            </div>
+            <div className="modal-footer">
+              <button type="button" className="btn btn-default" onClick={() => setSenSelDialog(false)}>
                 Cancel
-              </button>{' '}
-              <button
-                type="button"
-                className="btn btn-default"
-                onClick={() => setSenSelDialog(false)}
-              >
-                OK
+              </button>
+              <button type="button" className="btn btn-primary" onClick={() => setSenSelDialog(false)}>
+                Done
               </button>
             </div>
           </div>
@@ -676,11 +749,22 @@ export default function SpecMonPage() {
       )}
 
       {helpOpen && (
-        <div className="alert alert-info" role="status" style={{ margin: '10px 0' }}>
-          Hover the waterfall to inspect a value and see that minute&apos;s
-          spectrum below. Drag the waterfall to move in frequency and time,
-          Shift+drag to zoom into a frequency range, or hold Ctrl while
-          scrolling to zoom in and out. Reset Plot returns to the full view.
+        <div className="specmon-help" role="status">
+          <button
+            type="button"
+            className="close"
+            aria-label="Close help"
+            onClick={() => setHelpOpen(false)}
+          >
+            &times;
+          </button>
+          <strong>Using the waterfall</strong>
+          <p>
+            Hover the waterfall to inspect a value and see that minute&apos;s
+            spectrum below. Drag the waterfall to move in frequency and time,
+            Shift+drag to zoom into a frequency range, or hold Ctrl while
+            scrolling to zoom in and out. Reset view returns to the full view.
+          </p>
         </div>
       )}
     </div>

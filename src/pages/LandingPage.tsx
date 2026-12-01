@@ -47,13 +47,15 @@ export default function LandingPage() {
 
   const markers = useMemo(() => {
     const out: MapMarker[] = []
-    for (const s of sensingSensors) {
+    for (const s of allSensors) {
       const pos = s.position as
         | { latitude?: number; longitude?: number }
         | undefined
       const lat = Number(pos?.latitude ?? s.latitude ?? s.lat)
       const lon = Number(pos?.longitude ?? s.longitude ?? s.lon)
       if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue
+      // Sensors without a real position are reported at 0,0.
+      if (lat === 0 && lon === 0) continue
       out.push({
         id: String(s.serial ?? s.id ?? `${lat},${lon}`),
         lat,
@@ -63,7 +65,7 @@ export default function LandingPage() {
       })
     }
     return out
-  }, [sensingSensors])
+  }, [allSensors])
 
   return (
     <div className="home-backdrop">
@@ -98,7 +100,7 @@ export default function LandingPage() {
               <i className="fa-solid fa-arrow-right resource-arrow" aria-hidden="true" />
             </Link>
           </div>
-          <LeafletMap markers={markers} height={330} center={[35, 10]} zoom={2} fitToMarkers />
+          <LeafletMap markers={markers} height={330} center={[42, -87]} zoom={5} fitToMarkers zoomOnMarkerClick />
         </div>
       </section>
       <section className="about-specscape-section" aria-labelledby="about-specscape-heading">
@@ -122,7 +124,7 @@ export default function LandingPage() {
             with spectrum measurements and access the collected data. If you
             want to take part of this initiative, get involved now by setting
             up a sensor at your place or{' '}
-            <a href="https://specscape.org/contact">contact us</a> to see how our
+            <Link to="/contact">contact us</Link> to see how our
             data can help your business.
           </p>
         </div>
